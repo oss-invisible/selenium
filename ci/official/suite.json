@@ -1,0 +1,24 @@
+{
+  "upstream": "selenium",
+  "repository": "SeleniumHQ/selenium",
+  "tag": "selenium-4.51.0",
+  "sha": "35c5fab4a58fa5878edb255eb7747b04ca51a015",
+  "license": "Apache-2.0",
+  "rootdir": "py",
+  "tests": "test/selenium/webdriver",
+  "other_browsers": [
+    "chrome",
+    "edge",
+    "ie",
+    "safari"
+  ],
+  "checkout": [
+    "/py/conftest.py",
+    "/py/pyproject.toml",
+    "/py/test/",
+    "/common/src/web/",
+    "/common/extensions/",
+    "/javascript/atoms/",
+    "/LICENSE"
+  ]
+}

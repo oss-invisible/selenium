@@ -1,0 +1,127 @@
+name: official-suite
+
+# The upstream test suite of the API this package offers, run twice with the
+# stock client and twice with ours, on Linux and Windows. A census: it records
+# outcomes and fails only if the census itself breaks.
+on:
+  push:
+    branches: [r78/official-suite]
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: ${{ matrix.system }} ${{ matrix.side }} run${{ matrix.run }} part${{ matrix.part }}
+    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-24.04' || 'windows-2025' }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        system: [linux, windows]
+        side: [stock, ours]
+        run: [1, 2]
+        part: [1, 2, 3, 4]
+    env:
+      OFFICIAL_SIDE: ${{ matrix.side }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Paths, display and no real sites
+        run: |
+          temp="$RUNNER_TEMP"
+          hosts=/etc/hosts
+          if [ "$RUNNER_OS" = Windows ]; then
+            temp="$(cygpath -m "$RUNNER_TEMP")"
+            hosts=/c/Windows/System32/drivers/etc/hosts
+          fi
+          echo "T=$temp" >> "$GITHUB_ENV"
+          block=""
+          for name in example.com www.example.com google.com www.google.com github.com thisurldoesnotexist.com; do block="${block}127.0.0.1 $name"$'\n'; done
+          if [ "$RUNNER_OS" = Windows ]; then
+            printf '\n%s' "$block" >> "$hosts"
+          else
+            printf '\n%s' "$block" | sudo tee -a "$hosts" > /dev/null
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            echo "XVFB=xvfb-run -a" >> "$GITHUB_ENV"
+            pip install playwright==1.61.0
+            sudo "$(command -v python)" -m playwright install-deps firefox
+          fi
+      - name: The suite, at the pinned commit
+        run: |
+          read_key() { python -c "import json,sys; v=json.load(open('ci/official/suite.json'))[sys.argv[1]]; print('\n'.join(v) if isinstance(v, list) else v)" "$1" | tr -d '\r'; }
+          git init -q "$T/suite"
+          cd "$T/suite"
+          git config core.longpaths true
+          (cd "$GITHUB_WORKSPACE" && read_key checkout) | MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone --stdin
+          repo="$(cd "$GITHUB_WORKSPACE" && read_key repository)"
+          sha="$(cd "$GITHUB_WORKSPACE" && read_key sha)"
+          git fetch -q --depth 1 --filter=blob:none "https://github.com/$repo" "$sha"
+          git checkout -q "$sha"
+          git log -1 --format=%H
+      - name: The stock side
+        if: matrix.side == 'stock'
+        run: |
+          pip install selenium==4.51.0 pytest==9.1.1 pytest-instafail==0.5.0 pytest-mock==3.16.0 \
+            pytest-trio==0.8.0 filetype==1.2.0 inflection==0.5.1 rich==15.0.0 trio==0.34.0
+          git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$T/core"
+          (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
+            && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)
+          python "$T/core/scripts/retail/firefox_build.py" fetch --version 159.0 --work "$T/retail"
+          if [ "$RUNNER_OS" = Windows ]; then
+            asset=geckodriver-v0.37.1-win64.zip; sum=dfed9315abe8d2fbc1b6161a2ee8002452e79cf05ee92fdc653a4e26bc35edd8; exe=geckodriver.exe
+          else
+            asset=geckodriver-v0.37.1-linux64.tar.gz; sum=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e; exe=geckodriver
+          fi
+          mkdir "$T/gecko"
+          curl -sSfL --max-time 300 -o "$T/$asset" "https://github.com/mozilla/geckodriver/releases/download/v0.37.1/$asset"
+          echo "$sum  $T/$asset" | sha256sum -c -
+          case "$asset" in *.zip) unzip -q "$T/$asset" -d "$T/gecko" ;; *) tar -xzf "$T/$asset" -C "$T/gecko" ;; esac
+          binary="$(python -c "import json,os,sys; w=sys.argv[1]; print(os.path.join(w, json.load(open(w + '/build.json'))['binary']).replace(os.sep, '/'))" "$T/retail" | tr -d '\r')"
+          echo "--driver firefox --browser-binary $binary --driver-binary $T/gecko/$exe" > "$T/pytest-args"
+      - name: Our side
+        if: matrix.side == 'ours'
+        run: |
+          pip install . selenium==4.51.0 pytest==9.1.1 pytest-instafail==0.5.0 pytest-mock==3.16.0 \
+            pytest-trio==0.8.0 filetype==1.2.0 inflection==0.5.1 rich==15.0.0 trio==0.34.0
+          python -m invisible_selenium.cli fetch
+          echo "--driver firefox" > "$T/pytest-args"
+      - name: Run this part
+        run: |
+          $XVFB python ci/official/run.py --suite "$T/suite" --part ${{ matrix.part }} --parts 4 \
+            --results "$T/results" -- $(cat "$T/pytest-args")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: results-${{ matrix.system }}-${{ matrix.side }}-${{ matrix.run }}-${{ matrix.part }}
+          path: ${{ env.T }}/results
+
+  table:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest==9.1.1 && python -m pytest -q -p no:cacheprovider ci/official/test_official.py
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: results-*
+          path: artifacts
+      - run: python ci/official/merge.py artifacts table
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: table
+          path: table

@@ -186,8 +186,15 @@ jobs:
         # code no job has run.
         run: python -m pytest -q
 
+  official:
+    needs: already-published
+    if: needs.already-published.outputs.present != 'yes'
+    uses: ./.github/workflows/official-suite.yml
+    with:
+      release: true
+
   upload:
-    needs: [already-published, gate]
+    needs: [already-published, gate, official]
     if: needs.already-published.outputs.present != 'yes'
     runs-on: ubuntu-latest
     environment: pypi          # the trust relationship lives HERE, behind the gate

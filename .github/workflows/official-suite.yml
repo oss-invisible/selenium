@@ -92,13 +92,13 @@ jobs:
           git checkout -q FETCH_HEAD
           git log -1 --format=%H
       - name: What the tests of the suite import
+        # The stock package is on both sides: the bench helpers of the suite (HARNESS of plugin_ours.py) are taken from it.
         run: |
-          python -m pip install pytest==9.1.1 pytest-instafail==0.5.0 pytest-mock==3.16.0 pytest-trio==0.8.0 pytest-timeout==2.4.0 \
+          python -m pip install selenium==4.51.0 pytest==9.1.1 pytest-instafail==0.5.0 pytest-mock==3.16.0 pytest-trio==0.8.0 pytest-timeout==2.4.0 \
             pytest-rerunfailures==16.1 filetype==1.2.0 inflection==0.5.1 rich==15.0.0 trio==0.34.0
       - name: The stock side
         if: matrix.side == 'stock'
         run: |
-          python -m pip install selenium==4.51.0
           git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$T/core"
           (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
             && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)

@@ -124,6 +124,9 @@ jobs:
           echo "--driver firefox" > "$T/pytest-args"
       - name: This part of the suite
         timeout-minutes: 15
+        # pytest-instafail prints a traceback while the test runs: the Windows console's cp1252 cannot encode it and pytest dies.
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           $XVFB python official_suite/run.py --side "${{ matrix.side }}" --part "${{ matrix.part }}" --parts 8 --suite "$T/suite/py" \
             --out "$T/out" -- $(cat "$T/pytest-args")

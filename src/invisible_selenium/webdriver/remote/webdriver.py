@@ -870,8 +870,11 @@ class WebDriver:
             return
         gone = []
         for c in cookies:
+            # No `sameSite`: it does not identify a cookie, and the engine
+            # reports "None" for a cookie that has none, which it then refuses
+            # to set on an insecure one.
             entry = {k: c[k] for k in ("name", "domain", "path", "secure",
-                                       "httpOnly", "sameSite") if k in c}
+                                       "httpOnly") if k in c}
             entry["value"] = ""
             entry["expires"] = 1
             gone.append(entry)

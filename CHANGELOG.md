@@ -18,6 +18,8 @@ invisible-core 77.91.0, which brings the firefox-77 engine.
   exit (IPv4, IPv6 prefix, the address a site sees), and still refuses the
   session when it changes. A proxy whose exit changes by design is not held to
   the launch's one.
+- `delete_cookie` and `delete_all_cookies` no longer write back the `SameSite`
+  the engine reports: it refuses `None` on a cookie that is not secure.
 
 ### Removed
 - **Linux arm64.** No engine is built for it from firefox-56 on (firefox-55 is the

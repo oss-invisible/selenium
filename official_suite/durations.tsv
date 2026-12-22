@@ -71,3 +71,4 @@ test/selenium/webdriver/remote/remote_session_event_tests.py	2
 test/selenium/webdriver/support/event_firing_webdriver_tests.py	12
 test/selenium/webdriver/support/expected_conditions_tests.py	14
 test/selenium/webdriver/support/relative_by_tests.py	12
+test/selenium/webdriver/common/hand_proof_tests.py	20

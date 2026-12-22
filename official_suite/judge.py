@@ -6,6 +6,7 @@ differs from <base>. `judge <reports> <out> [--stock] [--base <commit>] [--relea
 - a test of stock.tsv did not run on this package, or a test ran that stock.tsv does not hold;
 - a test does not end here as it ends on the stock client and differences.tsv does not list it, or it is listed and now does (remove the line);
 - a listed test of a refused feature fails with a message that does not name it (groups.tsv);
+- a test of hand.py is listed, did not end, or one of its two proofs did not pass on both sides (it is not compared with stock);
 - with --stock, the fresh outcomes of stock are not those of stock.tsv;
 - against <base>, on the same commit of the suite, differences.tsv gained a line or stock.tsv lost a test;
 - the version of this package differs from <base> (or --release) and a line of differences.tsv belongs to a group still open.
@@ -17,10 +18,12 @@ import re
 import subprocess
 import sys
 
+from hand import HAND
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = ("linux", "windows")
-LISTS = ("SHA", "differences.tsv", "groups.tsv", "rules.py", "stock.tsv")
+LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "rules.py", "stock.tsv")
 
 
 def table(text: str):
@@ -57,7 +60,7 @@ def read_reports(root) -> tuple:
     return results, broken
 
 
-def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False) -> list:
+def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND) -> list:
     reds = [f"broken: {line}" for line in broken]
     for key, group in sorted(differences.items()):
         if group not in groups:
@@ -75,6 +78,16 @@ def judge(stock, differences, groups, results, broken, fresh_stock=False, releas
                 reds.append(f"{system} {test}: did not run on this package")
                 continue
             outcome, message = ours[test]
+            if test in hand:
+                if outcome not in ("passed", "failed"):
+                    reds.append(f"{system} {test}: {outcome}: a test of hand.py still has to run to its end: {message}")
+                if (system, test) in differences:
+                    reds.append(f"{system} {test}: in hand.py and in differences.tsv: remove its line from differences.tsv")
+                for proof in hand[test]:
+                    on_stock, here = stock.get((system, proof), "missing"), ours.get(proof, ("missing",))[0]
+                    if (on_stock, here) != ("passed", "passed"):
+                        reds.append(f"{system} {test}: its proof {proof} is {here} here and {on_stock} on stock")
+                continue
             group = differences.get((system, test))
             if group is None:
                 if outcome != expected:
@@ -106,7 +119,7 @@ def proposed(out: pathlib.Path, stock, differences, results, fresh_stock) -> Non
     now = {}
     for (system, test), expected in stock.items():
         value = results.get(("ours", system), {}).get(test)
-        if value is not None and value[0] != expected:
+        if value is not None and value[0] != expected and test not in HAND:
             now[(system, test)] = differences.get((system, test), "F203z")
     out.mkdir(parents=True, exist_ok=True)
     head = (HERE / "stock.tsv").read_text(encoding="utf-8").splitlines()[0]

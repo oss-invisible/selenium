@@ -918,8 +918,6 @@ test.selenium.webdriver.common.webdriverwait_tests::test_driver_with_http_timeou
 test.selenium.webdriver.common.webdriverwait_tests::test_driver_with_http_timeout[firefox]	windows	F203-attrs
 test.selenium.webdriver.common.webdriverwait_tests::test_expected_condition_staleness_of[firefox]	linux	F203-behaviour
 test.selenium.webdriver.common.webdriverwait_tests::test_expected_condition_staleness_of[firefox]	windows	F203-behaviour
-test.selenium.webdriver.common.webdriverwait_tests::test_should_fail_if_not_all_elements_are_visible[firefox]	linux	F203-behaviour
-test.selenium.webdriver.common.webdriverwait_tests::test_should_fail_if_not_all_elements_are_visible[firefox]	windows	F203-behaviour
 test.selenium.webdriver.common.window_switching_tests::test_can_call_get_window_handles_after_closing_awindow[firefox]	linux	F203-behaviour
 test.selenium.webdriver.common.window_switching_tests::test_can_call_get_window_handles_after_closing_awindow[firefox]	windows	F203-behaviour
 test.selenium.webdriver.common.window_switching_tests::test_clicking_on_abutton_that_closes_an_open_window_does_not_cause_the_browser_to_hang[firefox]	linux	F203-behaviour

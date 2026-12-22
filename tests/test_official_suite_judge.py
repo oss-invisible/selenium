@@ -140,3 +140,36 @@ def test_a_file_that_cannot_be_imported_gives_every_test_an_error(tmp_path):
 def test_a_rule_reads_the_source_of_a_file(source, rule):
     assert rules.excluded(source) == rule
     assert rule is None or rule in rules.RULES
+
+
+HAND = {"m::t": ("p::stock", "p::ours")}
+PROVEN = {(system, test): "passed" for system in ("linux", "windows") for test in ("m::t", "p::stock", "p::ours")}
+
+
+def closer(outcome="failed", proof="passed"):
+    tests = {"m::t": (outcome, "x"), "p::stock": ("passed", ""), "p::ours": (proof, "")}
+    return {("ours", system): dict(tests) for system in ("linux", "windows")}
+
+
+@pytest.mark.parametrize("outcome", ["passed", "failed"])
+def test_a_test_closer_than_a_hand_is_not_compared_with_stock(outcome):
+    assert judge.judge(PROVEN, {}, {}, closer(outcome), [], hand=HAND) == []
+
+
+@pytest.mark.parametrize("results, differences", [
+    (closer(proof="failed"), {}),
+    (closer(outcome="error"), {}),
+    (closer(), {("linux", "m::t"): "F203-behaviour"}),
+])
+def test_a_test_closer_than_a_hand_needs_its_proofs(results, differences):
+    groups = {"F203-behaviour": {"open": "yes", "message": "-"}}
+    assert judge.judge(PROVEN, differences, groups, results, [], hand=HAND)
+
+
+def test_the_proofs_of_the_class_are_tests_of_the_file_and_of_stock():
+    text = (judge.HERE / "proofs" / "hand_proof_tests.py").read_text(encoding="utf-8")
+    stock = judge.read_stock((judge.HERE / "stock.tsv").read_text(encoding="utf-8"))
+    for test, proofs in judge.HAND.items():
+        assert len(proofs) == 2 and ("linux", test) in stock
+        for proof in proofs:
+            assert f"def {proof.split('::')[1].split('[')[0]}(" in text and stock[("linux", proof)] == "passed"

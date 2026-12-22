@@ -11,6 +11,7 @@ import importlib.metadata
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -21,6 +22,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 FILE_LIMIT_S = 600
 STOCK_VERSION = "4.51.0"
 TESTS = "test/selenium/webdriver"
+#: our proofs of hand.py, copied beside the tests of the suite to use its fixtures and pages
+PROOFS = ("proofs/hand_proof_tests.py", TESTS + "/common/hand_proof_tests.py")
 OTHER_BROWSERS = ("chrome", "edge", "ie", "safari")
 #: what the build of the suite passes to the files under these directories
 BIDI = ("test/selenium/webdriver/common/bidi/",)
@@ -143,6 +146,7 @@ def main() -> int:
     elif importlib.metadata.version("selenium") != STOCK_VERSION:
         print(f"the stock side needs selenium {STOCK_VERSION}, found " + importlib.metadata.version("selenium"))
         return 1
+    shutil.copyfile(HERE / PROOFS[0], suite / PROOFS[1])
     names = split(test_files(suite), args.parts, durations())[args.part]
     if not names:
         print("no test file in this part: the suite was not checked out")

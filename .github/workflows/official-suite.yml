@@ -20,9 +20,12 @@ jobs:
       max-parallel: 20
       matrix:
         system: [linux, windows]
-        side: [stock, ours]
+        side: [stock, ours, probe]
         run: [1, 2]
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        exclude:
+          - side: probe
+            run: 2
     env:
       OFFICIAL_SIDE: ${{ matrix.side }}
     defaults:
@@ -88,7 +91,7 @@ jobs:
           binary="$(python -c "import json,os,sys; w=sys.argv[1]; print(os.path.join(w, json.load(open(w + '/build.json'))['binary']).replace(os.sep, '/'))" "$T/retail" | tr -d '\r')"
           echo "--driver firefox --browser-binary $binary --driver-binary $T/gecko/$exe" > "$T/pytest-args"
       - name: Our side
-        if: matrix.side == 'ours'
+        if: matrix.side != 'stock'
         run: |
           pip install . selenium==4.51.0 pytest==9.1.1 pytest-instafail==0.5.0 pytest-mock==3.16.0 \
             pytest-trio==0.8.0 filetype==1.2.0 inflection==0.5.1 rich==15.0.0 trio==0.34.0
@@ -96,7 +99,7 @@ jobs:
           echo "--driver firefox" > "$T/pytest-args"
       - name: Run this part
         run: |
-          $XVFB python ci/official/run.py --suite "$T/suite" --part ${{ matrix.part }} --parts 4 \
+          $XVFB python ci/official/run.py --suite "$T/suite" --part ${{ matrix.part }} --parts 8 \
             --results "$T/results" -- $(cat "$T/pytest-args")
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

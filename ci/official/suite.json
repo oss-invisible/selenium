@@ -20,5 +20,13 @@
     "/common/extensions/",
     "/javascript/atoms/",
     "/LICENSE"
-  ]
+  ],
+  "args_for": {
+    "test/selenium/webdriver/common/bidi/": [
+      "--bidi"
+    ],
+    "test/selenium/webdriver/common/_bidi/": [
+      "--bidi"
+    ]
+  }
 }

@@ -556,11 +556,10 @@ class WebElement:
         if self._frame_id == main:
             return x, y
         try:
-            outer = self._page.injected.content_origin(main)
-            inner = self._page.injected.content_origin(self._frame_id)
+            origin = self._page.injected.frame_origin(self._frame_id)
         except Exception as e:
             raise _bridge.translate(e) from None
-        return x + inner["x"] - outer["x"], y + inner["y"] - outer["y"]
+        return x + origin["x"], y + origin["y"]
 
     def _choose_this_option(self) -> None:
         info = self._call(

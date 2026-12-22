@@ -23,6 +23,7 @@ from invisible_core import record_session_seed, resolve_session_seed
 from invisible_core import configure_proxy as _configure_proxy_shared
 from invisible_core import SessionLocale, persona_cookies, prepare_session_geo
 from invisible_core._fpforge import Profile, generate_profile
+from invisible_core.persona_file import pin_of_profile
 
 from ... import _session
 from ..._engine import assert_wire_version, resolve_executable
@@ -118,7 +119,9 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         # One place decides the seed, and a profile directory remembers it
         # (invisible_core.resolve_session_seed, B314).
         self.seed: int = resolve_session_seed(seed, profile_dir)
-        self._pin = pin
+        # The machine's values a profile's persona file holds (the core writes
+        # it at every launch) are the pin of this start, under the caller's.
+        self._pin = pin_of_profile(profile_dir, pin, seed=self.seed)
         self._headless = headless
         self._proxy = proxy
         self._extra_args = extra_args
@@ -140,8 +143,10 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         self._virtual_display: Any = None
         self._session_token = SessionToken()
         self._lifetime_guard = guard_for()
-        self._webrtc_egress_ip: Optional[str] = None
-        self._srflx_declared: Optional[str] = None
+        #: The exit the launch measured (the core's `Exit`) and the position
+        #: declared from it.
+        self._exit: Any = None
+        self._geolocation: Optional[Dict[str, float]] = None
         self._ultimo_controllo_uscita: float = 0.0
         self._uscite_non_misurabili: int = 0
         self._engine_browser = None
@@ -157,7 +162,7 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         """invisible_playwright's `__enter__`, with the engine at the end.
 
         ⛔ THE ORDER IS THE ORIGINAL'S AND IT IS NOT COSMETIC. The geography
-        comes first because the timezone and the WebRTC declaration feed the
+        comes first because the timezone and the network declaration feed the
         prefs; the hidden surface is created before the prefs because B172's
         sandbox workarounds depend on whether it really exists; the token is
         minted before the environment because the environment carries it.
@@ -166,11 +171,11 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         # the core resolves "auto" and applies Firefox's language table, and
         # the session keeps the DECISION (a SessionLocale), never a tag.
         geo = prepare_session_geo(self._timezone, self._proxy,
-                                  self._locale_requested)
+                                  self._locale_requested, seed=self.seed)
         self._timezone = geo.timezone
         self._locale = geo.locale
-        self._webrtc_egress_ip = geo.egress_ip
-        self._srflx_declared = geo.srflx_to_declare()
+        self._exit = geo.exit
+        self._geolocation = geo.geolocation_override()
         executable = resolve_executable(self._binary_path)
         true_headless = self._resolve_headless()
         prefs = self._build_prefs()
@@ -186,7 +191,7 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
             str(executable), prefs=prefs,
             profile_dir=str(self._profile_dir) if self._profile_dir else None,
             env=env, args=self._extra_args, headless=true_headless,
-            proxy=engine_proxy)
+            proxy=engine_proxy, exit=self._exit, seed=self.seed)
         self._engine_browser = browser
         # Free post-launch wire check: the version comes from the engine
         # itself, so a hand-edited application.ini cannot pass it.
@@ -241,28 +246,27 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
     def _assert_uscita_invariata(self) -> None:
         """Refuses if the egress IP has changed since launch.
 
-        The IP declared to the engine for the WebRTC srflx candidate was
-        photographed at launch; if the egress moves, the page exits from one
-        address and WebRTC announces another - the disagreement detectors look
-        for. The full reasoning is on the original in invisible_playwright's
-        `launcher.py`.
+        The network, the zone and the position declared to the engine were
+        measured at launch; if the egress moves, the page exits from one
+        address and WebRTC and the zone tell of another - the disagreement
+        detectors look for. The full reasoning is on the original in
+        invisible_playwright's `launcher.py`.
         """
-        if not self._proxy or not self._webrtc_egress_ip:
+        if not self._proxy or self._exit is None or not self._exit.seen:
             return
         now = time.monotonic()
         if now - self._ultimo_controllo_uscita < self._INTERVALLO_CONTROLLO_USCITA_S:
             return
         self._ultimo_controllo_uscita = now
         outcome, current = _session.egress_ancora_valido(
-            self._proxy, self._webrtc_egress_ip)
+            self._proxy, self._exit)
         if outcome == _session.USCITA_DERIVATA:
             raise _session.ProxyEgressDrifted(
-                "the proxy's egress IP changed during the session: it was %s "
-                "at launch, now it is %s. The WebRTC srflx candidate still "
-                "declares the first one, so from this moment the page exits "
-                "from one address and WebRTC announces another. Use a proxy "
+                "the proxy's egress changed during the session: %s. What the "
+                "browser declares still tells of the launch's exit, so from "
+                "this moment the page and the declaration disagree. Use a proxy "
                 "that holds the session sticky, or shorten the session."
-                % (self._webrtc_egress_ip, current))
+                % "; ".join(_session.exit_changes(self._exit, current)))
         if outcome == _session.USCITA_NON_MISURABILE:
             self._uscite_non_misurabili += 1
             if self._uscite_non_misurabili >= self._MAX_USCITE_NON_MISURABILI:

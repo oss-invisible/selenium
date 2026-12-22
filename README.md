@@ -118,7 +118,7 @@ invisible-selenium version    # wrapper, core and engine versions
 - **[invisible_playwright](https://github.com/oss-invisible/playwright)**: the same engine with Playwright's API, and **[the guides](https://github.com/oss-invisible/playwright/blob/main/docs/guides.md)** on how detection works.
 - **[invisible_puppeteer](https://github.com/oss-invisible/puppeteer)**: the same engine with Puppeteer's API, in Python.
 - **[invisible_playwright_mcp](https://github.com/oss-invisible/playwright_mcp)**: the same engine for AI agents, over MCP.
-- **[invisible_core](https://github.com/oss-invisible/core)**: turns a seed into a fingerprint and the fingerprint into Firefox preferences. This package depends on an exact version of it.
+- **[invisible_core](https://github.com/oss-invisible/core)**: turns a seed into a fingerprint and the fingerprint into Firefox preferences. This package depends on an exact version of it, with the same first number: the version of this package starts with the engine's number (77.x.y drives firefox-77).
 - **[firefox_antidetect_patch](https://github.com/oss-invisible/firefox_antidetect_patch)**: the C++ patches that build the browser.
 
 **Switching from another tool?**

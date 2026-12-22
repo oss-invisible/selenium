@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from invisible_core.juggler.injected import ContextDestroyed
 from invisible_core.juggler.lifecycle import (NavigationError, NavigationInterrupted,
                                               NavigationMark)
 from invisible_selenium.common import exceptions as exc
@@ -141,3 +142,19 @@ def test_a_click_the_page_stopped_waits_for_nothing():
     driver, page, life = _late_driver(None)
     driver._await_click_navigation(page, "main", None)
     assert life.states_waited == []
+
+
+@pytest.mark.parametrize("road", ["get", "click"])
+def test_time_running_out_while_the_pages_world_changes_is_the_timeout(road):
+    driver, page, _ = _late_driver(None)
+
+    def destroyed(*a, **k):
+        raise ContextDestroyed("Execution context was destroyed")
+
+    page.injected.evaluate = destroyed
+    with pytest.raises(exc.TimeoutException) as e:
+        if road == "get":
+            driver.get("http://a/next")
+        else:
+            driver._await_click_navigation(page, "main", None)
+    assert e.value.msg == "Navigation timed out after 5000 ms"

@@ -9,6 +9,20 @@ engine's (firefox-77), the second the package's own count of publications
 (it was 0.11.0, so this is 12), the third a fix. The pin moves to
 invisible-core 77.91.0, which brings the firefox-77 engine.
 
+### What changes for you
+
+Coming from 0.11.0:
+
+- On Windows the browser starts only on build 26100 (Windows 11 24H2) or
+  later. On an older host the launch is refused.
+- The same seed gives another machine than before.
+- A seed is an `int` from 0 to 2**31 - 1; anything else is refused.
+- The first page of a new profile opens about one second later: Firefox
+  finishes its first startup before it. A profile that already exists does not
+  wait.
+- Known limit: a time zone, languages or a position changed in the persona file
+  while the browser runs take effect at the next start.
+
 ### Changed
 - invisible-core 51.48.0 -> 77.91.0. The launch declares the network, the
   Windows version and the position from the measured exit of the session,

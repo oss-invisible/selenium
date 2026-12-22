@@ -447,7 +447,9 @@ class WebDriver:
                 stopped = e.navigation
             except Interrupted:
                 return
-            except TimeoutError:
+            except (TimeoutError, ContextDestroyed):
+                # `ContextDestroyed` here is the barrier's time running out
+                # while the page's world was changing.
                 raise self._navigation_timed_out() from None
             except Exception as e:
                 raise _bridge.translate(e) from None
@@ -511,7 +513,7 @@ class WebDriver:
                         now = self._mark_after_a_stop(
                             page, frame_id,
                             max(0.0, limit - (time.monotonic() - began)))
-                    except TimeoutError:
+                    except (TimeoutError, ContextDestroyed):
                         raise self._navigation_timed_out() from None
                     if now.navigation == navigation:
                         return  # stopped, nothing took its place: no unload

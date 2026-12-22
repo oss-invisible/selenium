@@ -45,7 +45,7 @@ jobs:
           fi
           echo "T=$temp" >> "$GITHUB_ENV"
           block=""
-          for name in example.com www.example.com google.com www.google.com github.com thisurldoesnotexist.com; do block="${block}127.0.0.1 $name"$'\n'; done
+          for name in example.com www.example.com google.com www.google.com thisurldoesnotexist.com; do block="${block}127.0.0.1 $name"$'\n'; done
           if [ "$RUNNER_OS" = Windows ]; then
             printf '\n%s' "$block" >> "$hosts"
           else

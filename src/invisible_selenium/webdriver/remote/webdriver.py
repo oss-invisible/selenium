@@ -416,22 +416,28 @@ class WebDriver:
         A dialog that opens meanwhile ends the wait, as in `get()`.
 
         ⛔ THE WAIT IS FOR THE FIRST NAVIGATION AFTER THE ONE STOPPED, not
-        after now: the engine reports the stop at the end of the task that
-        caused it, so a page that stopped ours by navigating
-        (`location.replace`, a form submit) has started its own before the stop
-        arrives, and a mark taken now would wait past it to the timeout. Any
-        document after it ends the wait, as Marionette's listener follows
-        one."""
+        after now: a page that stopped ours by navigating (`location.replace`,
+        a form submit) has started its own, and a mark that waits past it
+        would run to the timeout. Any document after it ends the wait, as
+        Marionette's listener follows one.
+
+        ⛔ AND THE SAME-DOCUMENT COUNT IS READ AFTER A ROUND TRIP TO THE PAGE
+        (`_mark_after_a_stop`): a `document.open()` moves it, and read before
+        that change has been reported it would end the wait at once."""
         limit = self._timeouts.page_load
-        while True:
-            now = page.lifecycle.mark(page.main_frame_id)
-            since = NavigationMark(stopped, now.same_document, now.interruptions)
-            left = (None if limit is None
+
+        def left():
+            return (None if limit is None
                     else max(0.0, limit - (time.monotonic() - began)))
+
+        while True:
             try:
+                now = self._mark_after_a_stop(page, page.main_frame_id, left())
+                since = NavigationMark(stopped, now.same_document,
+                                       now.interruptions)
                 page.lifecycle.wait_for_new_navigation(
                     page.main_frame_id, since,
-                    _LOAD_STATE[self._page_load_strategy], timeout=left,
+                    _LOAD_STATE[self._page_load_strategy], timeout=left(),
                     replaced="follow")
                 return
             except NavigationError as e:
@@ -441,8 +447,26 @@ class WebDriver:
                 stopped = e.navigation
             except Interrupted:
                 return
-            except TimeoutError:
+            except (TimeoutError, ContextDestroyed):
+                # `ContextDestroyed` here is the barrier's time running out
+                # while the page's world was changing.
                 raise self._navigation_timed_out() from None
+            except Exception as e:
+                raise _bridge.translate(e) from None
+
+    def _mark_after_a_stop(self, page, frame_id: str,
+                           timeout: Optional[float]) -> NavigationMark:
+        """Where the frame stands once everything the page did to stop a
+        navigation has been reported.
+
+        ⛔ THE ENGINE SAYS THE STOP BEFORE ITS CAUSE. The browser's main
+        process reports `navigationAborted` as the request is cut; what the
+        page did to cut it (another navigation, the same-document change of a
+        `document.open()`) comes from the page's process, later. One round
+        trip to that process, in the client's isolated world, is answered
+        after everything it had already said."""
+        page.injected.evaluate(frame_id, "0", timeout=timeout)
+        return page.lifecycle.mark(frame_id)
 
     def _navigation_timed_out(self) -> exc.TimeoutException:
         """Marionette's words for a page load past the page load timeout
@@ -481,10 +505,19 @@ class WebDriver:
                                     timeout=_CLICK_UNLOAD_TIMEOUT)
             except TimeoutError:
                 return  # it started, and did not unload: Marionette stops waiting
-            except NavigationInterrupted:
-                pass  # another document took its place: wait for that one below
             except NavigationError as e:
-                raise exc.WebDriverException("Reached error page: %s" % e) from None
+                if not _waited_through(e):
+                    raise exc.WebDriverException("Reached error page: %s" % e) from None
+                if not isinstance(e, NavigationInterrupted):
+                    try:
+                        now = self._mark_after_a_stop(
+                            page, frame_id,
+                            max(0.0, limit - (time.monotonic() - began)))
+                    except (TimeoutError, ContextDestroyed):
+                        raise self._navigation_timed_out() from None
+                    if now.navigation == navigation:
+                        return  # stopped, nothing took its place: no unload
+                # another document took its place: wait for that one below
             try:
                 life.wait_for_state(frame_id, state,
                                     timeout=max(0.0, limit - (time.monotonic() - began)))
@@ -870,8 +903,11 @@ class WebDriver:
             return
         gone = []
         for c in cookies:
+            # No `sameSite`: it does not identify a cookie, and the engine
+            # reports "None" for a cookie that has none, which it then refuses
+            # to set on an insecure one.
             entry = {k: c[k] for k in ("name", "domain", "path", "secure",
-                                       "httpOnly", "sameSite") if k in c}
+                                       "httpOnly") if k in c}
             entry["value"] = ""
             entry["expires"] = 1
             gone.append(entry)

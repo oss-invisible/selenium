@@ -39,6 +39,7 @@ class _Decided(_session.CommonLaunch):
         self._profile = generate_profile(42)
         self._timezone = "Europe/London"
         self._locale = decide_session_locale(requested)
+        self._geolocation = None
 
 
 @pytest.mark.unit

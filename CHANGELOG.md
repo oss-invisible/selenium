@@ -2,6 +2,41 @@
 
 ## [Unreleased]
 
+## [77.12.0] - 2026-12-22
+
+The version number now says which engine it drives: the first number is the
+engine's (firefox-77), the second the package's own count of publications
+(it was 0.11.0, so this is 12), the third a fix. The pin moves to
+invisible-core 77.91.0, which brings the firefox-77 engine.
+
+### What changes for you
+
+Coming from 0.11.0:
+
+- On Windows the browser starts only on build 26100 (Windows 11 24H2) or
+  later. On an older host the launch is refused.
+- The same seed gives another machine than before.
+- A seed is an `int` from 0 to 2**31 - 1; anything else is refused.
+- The first page of a new profile opens about one second later: Firefox
+  finishes its first startup before it. A profile that already exists does not
+  wait.
+- Known limit: a time zone, languages or a position changed in the persona file
+  while the browser runs take effect at the next start.
+
+### Changed
+- invisible-core 51.48.0 -> 77.91.0. The launch declares the network, the
+  Windows version and the position from the measured exit of the session,
+  and writes the profile's persona file; a later start of the same
+  `profile_dir` takes the machine's values from it.
+- The check of the proxy's exit during a session compares the whole measured
+  exit (IPv4, IPv6 prefix, the address a site sees), and still refuses the
+  session when it changes. A proxy whose exit changes by design is not held to
+  the launch's one.
+- `delete_cookie` and `delete_all_cookies` no longer write back the `SameSite`
+  the engine reports: it refuses `None` on a cookie that is not secure.
+- A `get()` or a click whose navigation the page stops waits for the page's own
+  account of it: with firefox-77 the stop is reported before its cause.
+
 ### Removed
 - **Linux arm64.** No engine is built for it from firefox-56 on (firefox-55 is the
   last); the core tells such a host which release to stay on. Windows on ARM64

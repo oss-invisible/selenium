@@ -37,6 +37,7 @@ def _driver(raised, waited):
 
     page = SimpleNamespace(
         main_frame_id="main",
+        injected=SimpleNamespace(evaluate=lambda *a, **k: 0),
         lifecycle=SimpleNamespace(
             goto=goto, wait_for_new_navigation=wait_for_new_navigation,
             mark=lambda fid: NavigationMark("nav-2", 0, 0)))
@@ -67,3 +68,76 @@ def test_an_aborted_load_is_still_an_error_page():
     with pytest.raises(exc.WebDriverException) as e:
         _driver(NavigationError("NS_ERROR_UNKNOWN_HOST", "nav-1"), []).get("http://nowhere/")
     assert e.value.msg == "Reached error page: NS_ERROR_UNKNOWN_HOST"
+
+
+class _LateLifecycle:
+    """The engine's order: the stop is said first, and what the page did to
+    make it (`late`) only reaches the client at the next round trip to the
+    page, or while the client is already waiting."""
+
+    def __init__(self, raised, late):
+        self.raised, self.late = raised, late
+        self.navigation, self.same_document = "nav-1", 0
+        self.states_waited = []
+
+    def deliver(self):
+        if self.late == "document.open":
+            self.same_document += 1
+        elif self.late == "location.replace":
+            self.navigation = "nav-2"
+        self.late = None
+
+    def mark(self, frame_id):
+        return NavigationMark(self.navigation, self.same_document, 0)
+
+    def goto(self, url, **kwargs):
+        raise self.raised
+
+    def wait_for_new_navigation(self, frame_id, since, state, timeout=None,
+                                **kwargs):
+        self.deliver()
+        if (self.same_document != since.same_document
+                or self.navigation != since.navigation):
+            return self.navigation
+        raise TimeoutError("no new navigation")
+
+    def wait_for_navigation_start(self, frame_id, previous, timeout=None):
+        return "nav-1"
+
+    def wait_for_state(self, frame_id, state, navigation=None, timeout=None):
+        if navigation is not None:
+            raise self.raised
+        self.states_waited.append(state)
+
+
+def _late_driver(late):
+    life = _LateLifecycle(NavigationError("NS_BINDING_ABORTED", "nav-1"), late)
+    page = SimpleNamespace(
+        main_frame_id="main", lifecycle=life,
+        injected=SimpleNamespace(evaluate=lambda *a, **k: life.deliver()))
+    driver = object.__new__(WebDriver)
+    driver._check_alert = lambda: None
+    driver._current_page = lambda: page
+    driver._timeouts = SimpleNamespace(page_load=5, _page_load=5000)
+    driver._page_load_strategy = "normal"
+    return driver, page, life
+
+
+@pytest.mark.parametrize("late", ["document.open", None])
+def test_a_get_the_page_stopped_times_out_whenever_its_cause_is_told(late):
+    driver, _, _ = _late_driver(late)
+    with pytest.raises(exc.TimeoutException) as e:
+        driver.get("http://a/next")
+    assert e.value.msg == "Navigation timed out after 5000 ms"
+
+
+def test_a_click_waits_for_the_document_told_after_the_stop():
+    driver, page, life = _late_driver("location.replace")
+    driver._await_click_navigation(page, "main", None)
+    assert life.states_waited == ["load"]
+
+
+def test_a_click_the_page_stopped_waits_for_nothing():
+    driver, page, life = _late_driver(None)
+    driver._await_click_navigation(page, "main", None)
+    assert life.states_waited == []

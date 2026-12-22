@@ -20,6 +20,8 @@ invisible-core 77.91.0, which brings the firefox-77 engine.
   the launch's one.
 - `delete_cookie` and `delete_all_cookies` no longer write back the `SameSite`
   the engine reports: it refuses `None` on a cookie that is not secure.
+- A `get()` or a click whose navigation the page stops waits for the page's own
+  account of it: with firefox-77 the stop is reported before its cause.
 
 ### Removed
 - **Linux arm64.** No engine is built for it from firefox-56 on (firefox-55 is the

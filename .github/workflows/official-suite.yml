@@ -84,7 +84,7 @@ jobs:
           mkdir "$T/gecko"
           curl -sSfL --max-time 300 -o "$T/$asset" "https://github.com/mozilla/geckodriver/releases/download/v0.37.1/$asset"
           echo "$sum  $T/$asset" | sha256sum -c -
-          case "$asset" in *.zip) unzip -q "$T/$asset" -d "$T/gecko" ;; *) tar -xzf "$T/$asset" -C "$T/gecko" ;; esac
+          case "$asset" in *.zip) python -m zipfile -e "$T/$asset" "$T/gecko" ;; *) tar -xzf "$T/$asset" -C "$T/gecko" ;; esac
           binary="$(python -c "import json,os,sys; w=sys.argv[1]; print(os.path.join(w, json.load(open(w + '/build.json'))['binary']).replace(os.sep, '/'))" "$T/retail" | tr -d '\r')"
           echo "--driver firefox --browser-binary $binary --driver-binary $T/gecko/$exe" > "$T/pytest-args"
       - name: Our side

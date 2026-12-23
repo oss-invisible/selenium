@@ -10,6 +10,7 @@
   `proxy=` to `webdriver.Firefox`); before, assigning it was silently ignored.
 - What is not offered is refused by name: the WebDriver BiDi modules of the
   driver, virtual authenticators, `driver.request` and `FirefoxProfile`.
+- Pinned scripts: `pin_script`, `unpin`, `get_pinned_scripts` and `ScriptKey`.
 - `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
   `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
   `ActionChains.w3c_actions`, and `EventFiringWebDriver` with

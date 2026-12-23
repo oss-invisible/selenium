@@ -3,6 +3,7 @@ F203-attrs	1	no	(command_executor|execute|install_addon|the chrome context) is n
 F203-behaviour	1	yes	-	a call ends differently than on the stock client: window size, errors that are not raised, scrolling, typing, shadow roots, clicks	src/invisible_selenium/webdriver/remote/webdriver.py, webelement.py
 F203-locate	1	yes	-	not written: locate_with and the relative locators	src/invisible_selenium/webdriver/support
 F203-pin	1	yes	-	not written: pin_script and ScriptKey	src/invisible_selenium/webdriver/remote
+F203-options	1	yes	-	not written: selenium.webdriver.common.options and what the Options of Firefox inherit from it	src/invisible_selenium/webdriver/common; src/invisible_selenium/webdriver/firefox
 F203-print	1	yes	-	not written: print_page and PrintOptions	src/invisible_selenium/webdriver/remote/webdriver.py print_page
 F203-authn	3	no	(virtual authenticators are not offered|has no module selenium\.webdriver\.common\.virtual_authenticator)	WebAuthn virtual authenticators are left out, as in the Playwright wrapper	src/invisible_selenium/webdriver/remote/webdriver.py
 F203-bidi	3	no	(is not supported: WebDriver BiDi|has no module selenium\.webdriver\.common\.bidi|webSocketUrl is not supported)	the browser is driven over its own pipe: there is no WebDriver BiDi connection	src/invisible_selenium/webdriver/remote/webdriver.py

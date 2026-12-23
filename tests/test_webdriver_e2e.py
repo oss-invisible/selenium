@@ -52,6 +52,12 @@ document.getElementById('drop').addEventListener('dragover', e => e.preventDefau
 <body><p id="where">second</p></body></html>""",
     "/frame": """<!doctype html><html><body><p id="inner">inside the frame</p>
 <button id="fbtn" onclick="this.textContent='done'">frame button</button></body></html>""",
+    "/covered": """<!doctype html><html><head><title>Covered</title></head><body>
+<div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#333"></div>
+<div style="height:2000px"></div>
+<form action="/second" method="get"><input id="q" name="q" value="abc">
+<button type="submit" id="go">Search</button></form>
+<div style="height:2000px"></div></body></html>""",
     "/alerts": """<!doctype html><html><head><title>Alerts</title></head><body>
 <button id="a" onclick="alert('hello alert')">a</button>
 <button id="c" onclick="window.answer = confirm('sure?')">c</button>
@@ -285,6 +291,23 @@ def test_submit_clicks_the_forms_button(home, site):
     d.find_element(By.ID, "q").submit()
     from invisible_selenium.webdriver.support import expected_conditions as EC
     from invisible_selenium.webdriver.support.ui import WebDriverWait
+    WebDriverWait(d, 10).until(EC.title_is("Second page"))
+    assert "q=abc" in d.current_url
+
+
+def test_submit_reaches_a_button_covered_at_the_edge(home, site):
+    """A bar fixed at the bottom covers the button where the click's scroll leaves it. Selenium's `submit()` is a script and
+    submits anyway, while its click is intercepted."""
+    from invisible_selenium.common.exceptions import ElementClickInterceptedException
+    from invisible_selenium.webdriver.common.by import By
+    from invisible_selenium.webdriver.support import expected_conditions as EC
+    from invisible_selenium.webdriver.support.ui import WebDriverWait
+    d = home
+    d.get(site + "/covered")
+    with pytest.raises(ElementClickInterceptedException):
+        d.find_element(By.ID, "go").click()
+    d.get(site + "/covered")
+    d.find_element(By.ID, "q").submit()
     WebDriverWait(d, 10).until(EC.title_is("Second page"))
     assert "q=abc" in d.current_url
 

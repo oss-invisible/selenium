@@ -58,7 +58,7 @@ jobs:
         run: |
           echo "=== AFTER"
           "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@1a143591d5352168ced90e6e89d8201c9dfad58c" \
-            "git+https://github.com/oss-invisible/selenium@4515e3f8ff735ddaa3ae650e6e861c337d116d9c"
+            "git+https://github.com/oss-invisible/selenium@b158b2da9b5fd2915d1bc7b811abaddab4dfe95a"
           "$OURS" -c "import invisible_core,inspect; from invisible_core.juggler import connection as c; print('CASE core', hasattr(c,'TARGET_GONE'))"
           "$OURS" race/close_probe.py selenium-ours || true
           "$OURS" race/close_probe.py playwright-ours || true

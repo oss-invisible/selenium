@@ -1,5 +1,4 @@
 group	class	open	message	reason	source
-F203-actions	1	yes	-	not written: ActionBuilder, the low-level actions and their input sources	src/invisible_selenium/webdriver/common/actions
 F203-attrs	1	yes	-	not written: attributes of WebDriver (install_addon, the full page screenshots, context, execute, command_executor); each one is written or refused by name	src/invisible_selenium/webdriver/remote/webdriver.py
 F203-behaviour	1	yes	-	a call ends differently than on the stock client: window size, errors that are not raised, scrolling, typing, shadow roots, clicks	src/invisible_selenium/webdriver/remote/webdriver.py, webelement.py
 F203-color	1	yes	-	not written: selenium.webdriver.support.color	src/invisible_selenium/webdriver/support

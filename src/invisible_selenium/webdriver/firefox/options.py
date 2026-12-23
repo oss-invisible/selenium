@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from ..common.options import ArgOptions
+from ...common.exceptions import UnknownMethodException
+from ..remote.webdriver import _LOAD_STATE
 
 
 class Options(ArgOptions):
@@ -22,6 +24,16 @@ class Options(ArgOptions):
     @property
     def default_capabilities(self) -> Dict[str, Any]:
         return {"browserName": "firefox", "acceptInsecureCerts": False}
+
+    # ── a Firefox profile of the client ─────────────────────────────────────
+    @property
+    def profile(self):
+        return None
+
+    @profile.setter
+    def profile(self, value) -> None:
+        raise UnknownMethodException(
+            "FirefoxProfile is not supported: the profile is the one the seed declares")
 
     # ── preferences ─────────────────────────────────────────────────────────
     @property

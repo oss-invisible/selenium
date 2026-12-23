@@ -8,6 +8,8 @@
   attributes of Selenium's Options. An option that cannot reach the browser is
   refused by name when the driver starts, `Options.proxy` among them (pass
   `proxy=` to `webdriver.Firefox`); before, assigning it was silently ignored.
+- What is not offered is refused by name: the WebDriver BiDi modules of the
+  driver, virtual authenticators, `driver.request` and `FirefoxProfile`.
 - `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
   `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
   `ActionChains.w3c_actions`, and `EventFiringWebDriver` with

@@ -36,13 +36,14 @@ class ActionChains:
     def perform(self) -> None:
         """Performs all stored actions, in order."""
         self._driver._check_alert()
-        for action in self._actions:
-            try:
-                action()
-            except exc.WebDriverException:
-                raise
-            except Exception as e:
-                raise _bridge.translate(e) from None
+        with _bridge.closing_own_window(self._driver._current_page()):
+            for action in self._actions:
+                try:
+                    action()
+                except exc.WebDriverException:
+                    raise
+                except Exception as e:
+                    raise _bridge.translate(e) from None
 
     def reset_actions(self) -> None:
         """Clears the stored actions, and releases what is still held."""

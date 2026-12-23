@@ -14,8 +14,7 @@ import base64
 import os
 from typing import Any, Dict, List, Optional
 
-from invisible_core.juggler.connection import (Interrupted, ProtocolError,
-                                              TargetClosedError)
+from invisible_core.juggler.connection import Interrupted, ProtocolError
 
 from ... import _bridge
 from ...common import exceptions as exc
@@ -540,7 +539,7 @@ class WebElement:
                 "Element %s is not clickable at point (%d,%d) because another "
                 "element %s obscures it"
                 % (said["el"], said["x"], said["y"], said["over"]))
-        try:
+        with _bridge.closing_own_window(self._page):
             frame = self._page.lifecycle.frame(self._frame_id)
             previous = frame.navigation if frame is not None else None
             if said.get("option"):
@@ -550,11 +549,6 @@ class WebElement:
                 x, y = self._in_main_frame(said["x"], said["y"])
                 self._engine(self._page.actions.click_at, x, y)
             self._parent._await_click_navigation(self._page, self._frame_id, previous)
-        except (exc.NoSuchWindowException, TargetClosedError):
-            # The click closed its own window (`window.close()`): it did what it was for, as geckodriver reports it.
-            # The next command finds no window. The browser going away leaves the page listed, and is raised.
-            if self._page in self._page.context.pages:
-                raise
 
     def _in_main_frame(self, x: float, y: float):
         """A point of this element's frame, in the main frame's CSS pixels,
@@ -677,12 +671,13 @@ class WebElement:
         if said != "ok":
             raise exc.ElementNotInteractableException(
                 "Element %s is not reachable by keyboard" % said)
-        try:
-            _bridge.type_keys(self._page.actions, text, sticky=True)
-        except exc.WebDriverException:
-            raise
-        except Exception as e:
-            raise _bridge.translate(e) from None
+        with _bridge.closing_own_window(self._page):
+            try:
+                _bridge.type_keys(self._page.actions, text, sticky=True)
+            except exc.WebDriverException:
+                raise
+            except Exception as e:
+                raise _bridge.translate(e) from None
 
     # ── screenshots ─────────────────────────────────────────────────────────
     @property

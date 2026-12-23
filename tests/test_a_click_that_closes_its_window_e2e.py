@@ -1,4 +1,4 @@
-"""A click that closes its own window returns, as with geckodriver, and the next command finds no window.
+"""A command that closes its own window returns, as with geckodriver, and the next command finds no window.
 
 Until now it raised, 5 s later, "the page did not handle mouse event": the engine does not answer the event of a window
 that went away under it, and nothing ended the wait.
@@ -13,13 +13,14 @@ import pytest
 
 from invisible_selenium import webdriver
 from invisible_selenium.common.exceptions import NoSuchWindowException
+from invisible_selenium.webdriver.common.action_chains import ActionChains
 from invisible_selenium.webdriver.common.by import By
 
 
 class _Site(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         handler = self.path.partition("?")[2]
-        body = ('<button id=c %s="window.close()">close</button>' % handler if handler
+        body = ('<button id=c %s="window.close()">close</button><input id=f onkeydown="window.close()">' % handler if handler
                 else "<button id=o onclick=\"window.open('?' + this.dataset.w)\">open</button>")
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
@@ -39,8 +40,26 @@ def site():
     server.shutdown()
 
 
-@pytest.mark.parametrize("handler", ["onclick", "onmouseup", "onmousedown"])
-def test_the_click_returns_and_the_window_is_gone(firefox_binary, site, handler):
+def _click(driver):
+    driver.find_element(By.ID, "c").click()
+
+
+def _actions(driver):
+    ActionChains(driver).click(driver.find_element(By.ID, "c")).perform()
+
+
+def _keys(driver):
+    driver.find_element(By.ID, "f").send_keys("a")
+
+
+def _script(driver):
+    assert driver.execute_script("window.close()") is None
+
+
+@pytest.mark.parametrize("handler,hand", [("onclick", _click), ("onmouseup", _click), ("onmousedown", _click),
+                                          ("onclick", _actions), ("onclick", _keys), ("onclick", _script)],
+                         ids=["click", "mouseup", "mousedown", "actions", "send_keys", "script"])
+def test_the_command_returns_and_the_window_is_gone(firefox_binary, site, handler, hand):
     driver = webdriver.Firefox(seed=4245, binary_path=firefox_binary, headless=True)
     try:
         driver.get(site)
@@ -51,7 +70,7 @@ def test_the_click_returns_and_the_window_is_gone(firefox_binary, site, handler)
         while len(driver.window_handles) < 2 and time.monotonic() < deadline:
             time.sleep(0.05)
         driver.switch_to.window([h for h in driver.window_handles if h != main][0])
-        driver.find_element(By.ID, "c").click()
+        hand(driver)
         assert driver.window_handles == [main]
         with pytest.raises(NoSuchWindowException):
             driver.find_element(By.ID, "c")

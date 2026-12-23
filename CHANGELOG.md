@@ -3,8 +3,10 @@
 ## [Unreleased]
 
 ### Fixed
-- A click that closes its own window (`window.close()`) returns, as with
-  geckodriver. It raised "the page did not handle mouse event" 5 s later.
+- A command that closes its own window (`window.close()` from a click, a key,
+  an action chain or a script) returns, as with geckodriver. A click raised
+  "the page did not handle mouse event" 5 s later; the others raised
+  `WebDriverException`.
 
 ## [77.12.0] - 2026-12-22
 

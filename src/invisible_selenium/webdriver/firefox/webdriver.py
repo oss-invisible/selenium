@@ -102,6 +102,13 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         extra_prefs = dict(extra_prefs or {})
         if options is not None:
             self._page_load_strategy = options.page_load_strategy
+            # geckodriver refuses anything but a boolean; a truthy string
+            # silently read as False or True is what this must not do.
+            if not isinstance(options.accept_insecure_certs, bool):
+                raise exc.InvalidArgumentException(
+                    "acceptInsecureCerts must be a boolean, not %r"
+                    % (options.accept_insecure_certs,))
+            self._accept_insecure_certs = options.accept_insecure_certs
             for arg in options.arguments:
                 if arg in ("-headless", "--headless"):
                     headless = True

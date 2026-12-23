@@ -24,6 +24,15 @@
   `command_executor` are refused by name.
 
 ### Fixed
+- The script timeout of `execute_async_script` is counted in the page, as on
+  the stock client: a callback after it raises `TimeoutException`.
+
+- As on the stock client: a stale element's `text` and `is_displayed` raise,
+  `location_once_scrolled_into_view` scrolls with `scrollIntoView(true)`, a
+  navigation under `execute_async_script` raises, an argument that cannot be
+  sent is a `TypeError`, a shadow root returned by a script is a `ShadowRoot`,
+  a compound class name is refused, `send_keys` takes a list of keys, and
+  `set_window_rect` refuses empty values and, by name, any `x` or `y`.
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with
   a self-signed or otherwise invalid certificate is loaded, and the
   capabilities say True. It was accepted and ignored. The default stays False,

@@ -769,8 +769,8 @@ test.selenium.webdriver.common.window_tests::test_set_window_rect_should_accept_
 test.selenium.webdriver.common.window_tests::test_set_window_rect_throws_when_height_and_width_are_0[firefox]	linux	F203-behaviour
 test.selenium.webdriver.common.window_tests::test_set_window_rect_throws_when_height_and_width_are_0[firefox]	windows	F203-behaviour
 test.selenium.webdriver.common.window_tests::test_should_set_the_position_of_the_current_window[firefox]	windows	F203-move
-test.selenium.webdriver.common.window_tests::test_should_set_the_rect_of_the_current_window[firefox]	linux	F203-behaviour
-test.selenium.webdriver.common.window_tests::test_should_set_the_rect_of_the_current_window[firefox]	windows	F203-behaviour
+test.selenium.webdriver.common.window_tests::test_should_set_the_rect_of_the_current_window[firefox]	linux	F203-move
+test.selenium.webdriver.common.window_tests::test_should_set_the_rect_of_the_current_window[firefox]	windows	F203-move
 test.selenium.webdriver.common.window_tests::test_should_set_the_size_of_the_current_window[firefox]	linux	F203-behaviour
 test.selenium.webdriver.common.window_tests::test_should_set_the_size_of_the_current_window[firefox]	windows	F203-behaviour
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_dir[firefox]	linux	F203-attrs

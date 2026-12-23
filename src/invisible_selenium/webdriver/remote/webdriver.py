@@ -796,8 +796,9 @@ class WebDriver:
                 protocol_args, nested = marshal.arguments(args)
             except ContextDestroyed as e:
                 raise _bridge.translate(e) from None
-            declaration = _bridge.script_declaration(script, nested,
-                                                     is_async=is_async)
+            declaration = _bridge.script_declaration(
+                script, nested, is_async=is_async,
+                timeout_ms=int(timeout * 1000))
             try:
                 remote = page.injected.call_raw(marshal.ctx, declaration,
                                                 protocol_args,
@@ -805,6 +806,11 @@ class WebDriver:
             except ContextDestroyed as e:
                 if any("objectId" in a for a in protocol_args):
                     raise _bridge.translate(e) from None
+                if is_async:
+                    # Marionette's answer to a script whose callback went
+                    # with its document.
+                    raise exc.JavascriptException(
+                        "Document was unloaded") from None
                 return None
             try:
                 return marshal.result(remote)
@@ -820,7 +826,7 @@ class WebDriver:
         except TimeoutError:
             raise exc.TimeoutException(
                 "Timed out after %s ms" % int(timeout * 1000)) from None
-        except exc.WebDriverException:
+        except (exc.WebDriverException, TypeError):
             raise
         except Exception as e:
             error = _bridge.translate(e)
@@ -1079,7 +1085,11 @@ class WebDriver:
 
     def set_window_rect(self, x=None, y=None, width=None, height=None) -> dict:
         self._check_alert()
-        if (x is not None or y is not None) and width is None and height is None:
+        if x is None and y is None and not height and not width:
+            # Selenium's own check, before anything is sent.
+            raise exc.InvalidArgumentException(
+                "x and y or height and width need values")
+        if x is not None or y is not None:
             raise exc.WebDriverException(
                 "moving the window is not supported: the window position is "
                 "part of the screen geometry the profile declares")

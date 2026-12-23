@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- `webdriver.common.proxy.Proxy` and `ProxyType`, `webdriver.common.options.
+  ArgOptions`, and with them `set_capability`, `timeouts` and the other
+  attributes of Selenium's Options. An option that cannot reach the browser is
+  refused by name when the driver starts, `Options.proxy` among them (pass
+  `proxy=` to `webdriver.Firefox`); before, assigning it was silently ignored.
 - `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
   `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
   `ActionChains.w3c_actions`, and `EventFiringWebDriver` with

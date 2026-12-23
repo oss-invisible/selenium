@@ -39,6 +39,8 @@ jobs:
           git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$RUNNER_TEMP/core"
           (cd "$RUNNER_TEMP/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
             && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)
+      - name: goto while the page closes, stock
+        run: python race/goto_probe.py stock
       - name: goto while the page closes, with the core branch
         env: { INVISIBLE_CORE_PIN: allow, INVISIBLE_CORE_AUTOFIX: "off" }
         run: |

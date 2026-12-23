@@ -71,30 +71,45 @@ def closing(page, call):
 
 
 import json
-from invisible_core.juggler import connection
 
-WATCHED = ("Page.navigationAborted", "Page.navigationStarted", "Browser.detachedFromTarget", "Page.navigationCommitted")
+STOCK = "stock" in sys.argv
+if STOCK:
+    from playwright.sync_api import sync_playwright
+
+    @contextlib.contextmanager
+    def opened_browser():
+        with sync_playwright() as driver:
+            launched = driver.firefox.launch()
+            yield launched
+            launched.close()
+else:
+    from invisible_core.juggler import connection
+
+    WATCHED = ("Page.navigationAborted", "Page.navigationStarted", "Browser.detachedFromTarget", "Page.navigationCommitted")
+    real = connection.Connection._deliver
+
+    def deliver(self, raw):
+        msg = json.loads(raw.decode("utf-8"))
+        method = msg.get("method")
+        if method in WATCHED:
+            params = msg.get("params") or {}
+            seen.append((time.monotonic(), method, params.get("errorText") or params.get("url") or ""))
+        return real(self, raw)
+
+    connection.Connection._deliver = deliver
+    from invisible_playwright import InvisiblePlaywright
+
+    def opened_browser():
+        return InvisiblePlaywright(seed=4245, headless=True)
+
 seen = []
-real = connection.Connection._deliver
+FETCH = ("() => { fetch('/asked').then(() => { console.log('fetch resolved'); window.close(); "
+         "console.log('after close, closed=' + window.closed); }); }")
 
-
-def deliver(self, raw):
-    msg = json.loads(raw.decode("utf-8"))
-    method = msg.get("method")
-    if method in WATCHED:
-        params = msg.get("params") or {}
-        seen.append((time.monotonic(), method, params.get("errorText") or params.get("url") or ""))
-    return real(self, raw)
-
-
-connection.Connection._deliver = deliver
-
-from invisible_playwright import InvisiblePlaywright
-
-with InvisiblePlaywright(seed=4245, headless=True) as browser:
+with opened_browser() as browser:
     opener = browser.new_page()
     opener.goto(URL)
-    for round_ in range(12):
+    for round_ in range(6):
         with opener.expect_popup() as info:
             opener.click("#o")
         child = info.value
@@ -102,7 +117,8 @@ with InvisiblePlaywright(seed=4245, headless=True) as browser:
         del seen[:]
         ASKED.clear()
         kind = "fetch" if round_ % 2 else "timer"
-        child.evaluate("() => { fetch('/asked').then(() => window.close()); }" if kind == "fetch" else LATER)
+        child.on("console", lambda m: print(f"CASE console {m.text}", flush=True))
+        child.evaluate(FETCH if kind == "fetch" else LATER)
         outcome(f"goto{round_}-{kind}", lambda: child.goto(URL + "slow", timeout=12000))
         print(f"CASE goto{round_}-{kind} closed={child.is_closed()} in_context={child in child.context.pages}", flush=True)
         time.sleep(1)

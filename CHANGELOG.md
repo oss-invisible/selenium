@@ -23,6 +23,10 @@
   `_as_file` and `save_full_page_screenshot`.
 - `install_addon`, `uninstall_addon`, the chrome context, `execute` and
   `command_executor` are refused by name.
+- `locate_with` and the relative locators (`above`, `below`, `to_left_of`,
+  `to_right_of`, `near` and the `straight_*` forms) in `find_element` and
+  `find_elements`. The geometry runs in the client's isolated world: the page
+  sees no script of it.
 
 ### Fixed
 - The script timeout of `execute_async_script` is counted in the page, as on

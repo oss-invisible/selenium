@@ -35,6 +35,7 @@ from invisible_core.juggler.lifecycle import (NavigationError, NavigationInterru
 from ...common import exceptions as exc
 from ..common.by import By
 from ..common.timeouts import Timeouts
+from ..support.relative_locator import FILTER_JS, RelativeBy
 from .switch_to import SwitchTo
 from .webelement import WebElement
 
@@ -740,13 +741,61 @@ class WebDriver:
             page.injected.release(page.injected.context_id(frame_id), extra)
         return elements[0]
 
+    def _find_relative(self, locator: RelativeBy) -> List[WebElement]:
+        """The matches of a `locate_with` locator, closest first."""
+        self._check_alert()
+        page = self._current_page()
+        frame_id = self._frame_id()
+        (by, value), = locator.root.items()
+        anchors, mine = [], []
+        for filtering in locator.filters:
+            anchor = filtering["args"][0]
+            if isinstance(anchor, dict):
+                (anchor_by, anchor_value), = anchor.items()
+                anchor = self.find_element(anchor_by, anchor_value)
+                mine.append(anchor)
+            anchor._check_alive()
+            anchors.append(anchor._oid)
+        filters = [{"kind": f["kind"], "distance": f["args"][1] if len(f["args"]) > 1 else 0}
+                   for f in locator.filters]
+        found: List[str] = []
+        kept: List[int] = []
+        try:
+            found = page.injected.in_current_world(
+                lambda _: _bridge.query(page, frame_id, None, by, str(value)),
+                timeout=30)
+            ctx = page.injected.context_id(frame_id)
+            args = [{"value": filters}] + [{"objectId": o} for o in anchors + found]
+            kept = page.injected.call_raw(
+                ctx, FILTER_JS, args, by_value=True)["value"]
+        except exc.WebDriverException:
+            raise
+        except Exception as e:
+            raise _bridge.translate(e) from None
+        finally:
+            dropped = [o for i, o in enumerate(found) if i not in set(kept)]
+            dropped += [a._oid for a in mine]
+            if dropped:
+                ctx = page.injected.context_id(frame_id)
+                for oid in dropped:
+                    page.injected.release(ctx, oid)
+        return [self._web_element_cls(self, page, frame_id, found[i]) for i in kept]
+
     def find_element(self, by=By.ID, value: Optional[str] = None) -> WebElement:
         """Find an element given a By strategy and locator."""
+        if isinstance(by, RelativeBy):
+            elements = self._find_relative(by)
+            if not elements:
+                raise exc.NoSuchElementException(
+                    "Cannot locate relative element with: %s" % by.root)
+            return elements[0]
         page = self._current_page()
         return self._find(page, self._frame_id(), None, by, value, single=True)
 
     def find_elements(self, by=By.ID, value: Optional[str] = None) -> List[WebElement]:
         """Find elements given a By strategy and locator."""
+        if isinstance(by, RelativeBy):
+            return self._find_relative(by)
         page = self._current_page()
         return self._find(page, self._frame_id(), None, by, value, single=False)
 

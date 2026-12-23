@@ -107,6 +107,7 @@ test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handl
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_history_updated[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_load[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_committed[firefox]	passed	passed
+test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_failed[firefox]	skipped	skipped
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_started[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_user_prompt_closed[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_user_prompt_opened[firefox]	passed	passed

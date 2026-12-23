@@ -1,8 +1,10 @@
 """Which files of the upstream suite do not apply to this package. A rule reads the source of a file; no file is named here.
 
 A file that a rule matches runs on neither side and is in neither list. The last rule, OUTSIDE, is per test: a test whose body holds
-the URL of a host outside the laboratory would read a real site. It runs on neither side, is in neither list, and the verdict prints
-it by name. Changing a rule changes LISTS of judge.py: stock runs again.
+the URL of a host outside the laboratory, under a name that can exist, would read a real site. It runs on neither side, is in neither
+list, and the verdict prints it by name with the host. A reserved name (RESERVED) never reaches a real site, so such a test runs.
+example.com is one of the hosts left out: the runner's hosts file sends it to the laboratory, and the browser of this package does not
+read that file (F193). When it does, those tests come back. Changing a rule changes LISTS of judge.py: stock runs again.
 """
 import ast
 import urllib.parse
@@ -21,6 +23,8 @@ REMOTE = ("selenium.webdriver.remote.server", "selenium.webdriver.remote.remote_
 
 #: the hosts of the laboratory: the suite's own server answers on these
 LAB_HOSTS = ("localhost", "127.0.0.1", "::1")
+#: the top level names no public DNS holds (RFC 2606 and RFC 6761)
+RESERVED = ("test", "invalid", "example", "localhost")
 SCHEMES = ("http", "https", "ws", "wss", "ftp")
 
 
@@ -35,7 +39,7 @@ def hosts_outside(function) -> list:
                 host = url.hostname
             except ValueError:
                 continue
-            if url.scheme in SCHEMES and host and "{" not in host and host not in LAB_HOSTS:
+            if url.scheme in SCHEMES and host and "{" not in host and host not in LAB_HOSTS and host.rstrip(".").rsplit(".", 1)[-1] not in RESERVED:
                 found.add(host)
     return sorted(found)
 

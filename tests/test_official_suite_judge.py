@@ -187,15 +187,16 @@ def test_b(port):
     get(PAC)
 class TestC:
     def test_d(self):
-        url = "ws://other.test/x"
+        url = "ws://other.org/x"
+        get("https://no-such-domain.test/"), get("http://a.invalid/"), get("http://b.example/"), get("http://c.localhost/")
 def helper():
     get("http://example.org/")
 '''
-    assert rules.outside_tests(source) == {"test_a": ["example.com", "self-signed.badssl.com"], "TestC.test_d": ["other.test"]}
+    assert rules.outside_tests(source) == {"test_a": ["example.com", "self-signed.badssl.com"], "TestC.test_d": ["other.org"]}
 
 
 def test_a_test_outside_the_laboratory_runs_on_neither_side(tmp_path):
-    (tmp_path / "test_x.py").write_text("def test_in(): pass\ndef test_out():\n    'http://a.test'\n    x = 'http://real.example.org/'\n")
+    (tmp_path / "test_x.py").write_text("def test_in(): pass\ndef test_out():\n    'http://a.example.org'\n    x = 'http://real.example.org/'\n")
     env = dict(os.environ, PYTHONPATH=str(judge.HERE))
     command = [sys.executable, "-m", "pytest", "test_x.py", "-p", "plugin_log", "-p", "no:cacheprovider", "-c", os.devnull,
                "--rootdir", "."]

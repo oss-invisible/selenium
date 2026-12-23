@@ -1098,6 +1098,17 @@ class WebDriver:
         raise exc.UnknownMethodException("get_log is not supported")
 
     @property
+    def command_executor(self):
+        raise exc.UnknownMethodException(
+            "command_executor is not supported: there is no driver server and "
+            "no HTTP client, the browser is driven over its own pipe")
+
+    def execute(self, driver_command: str, params: Optional[dict] = None):
+        raise exc.UnknownMethodException(
+            "execute is not supported: there are no WebDriver commands to send; "
+            "call the method of the driver")
+
+    @property
     def log_types(self):
         return []
 

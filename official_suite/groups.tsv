@@ -1,5 +1,5 @@
 group	class	open	message	reason	source
-F203-attrs	1	yes	-	not written: attributes of WebDriver (install_addon, the full page screenshots, context, execute, command_executor); each one is written or refused by name	src/invisible_selenium/webdriver/remote/webdriver.py
+F203-attrs	1	no	(command_executor|execute|install_addon|the chrome context) is not supported	there is no driver server, the browser takes no add-on from the client and runs no script of the client with chrome privileges	src/invisible_selenium/webdriver/firefox/webdriver.py and remote/webdriver.py
 F203-behaviour	1	yes	-	a call ends differently than on the stock client: window size, errors that are not raised, scrolling, typing, shadow roots, clicks	src/invisible_selenium/webdriver/remote/webdriver.py, webelement.py
 F203-color	1	yes	-	not written: selenium.webdriver.support.color	src/invisible_selenium/webdriver/support
 F203-locate	1	yes	-	not written: locate_with and the relative locators	src/invisible_selenium/webdriver/support

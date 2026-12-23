@@ -821,10 +821,6 @@ test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_xpi[firefox]	windows	F203-attrs
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_zip[firefox]	linux	F203-attrs
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_zip[firefox]	windows	F203-attrs
-test.selenium.webdriver.firefox.ff_takes_full_page_screenshots_tests::test_get_full_page_screenshot_as_base64[firefox]	linux	F203-attrs
-test.selenium.webdriver.firefox.ff_takes_full_page_screenshots_tests::test_get_full_page_screenshot_as_base64[firefox]	windows	F203-attrs
-test.selenium.webdriver.firefox.ff_takes_full_page_screenshots_tests::test_get_full_page_screenshot_as_png[firefox]	linux	F203-attrs
-test.selenium.webdriver.firefox.ff_takes_full_page_screenshots_tests::test_get_full_page_screenshot_as_png[firefox]	windows	F203-attrs
 test.selenium.webdriver.firefox.firefox_context_tests::test_sets_correct_context[firefox]	linux	F203-attrs
 test.selenium.webdriver.firefox.firefox_context_tests::test_sets_correct_context[firefox]	windows	F203-attrs
 test.selenium.webdriver.firefox.firefox_context_tests::test_switch_context_to_chrome[firefox]	linux	F203-attrs

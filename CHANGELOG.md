@@ -10,6 +10,10 @@
   pointer still travels along a drawn path and keys keep their typing rhythm.
   Touch and pen pointers, and pen properties on a mouse, are refused by name:
   the browser declares a mouse.
+- Full page screenshots: `get_full_page_screenshot_as_base64`, `_as_png`,
+  `_as_file` and `save_full_page_screenshot`.
+- `install_addon`, `uninstall_addon`, the chrome context, `execute` and
+  `command_executor` are refused by name.
 
 ### Fixed
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with

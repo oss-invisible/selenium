@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `selenium.webdriver.support.color`: `Color` and `Colors`.
+
 ### Fixed
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with
   a self-signed or otherwise invalid certificate is loaded, and the

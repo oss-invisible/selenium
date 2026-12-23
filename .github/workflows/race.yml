@@ -34,6 +34,7 @@ jobs:
           fi
       - name: The originals
         run: |
+          if [ "$RUNNER_OS" = Linux ]; then echo "XVFB=xvfb-run -a" >> "$GITHUB_ENV"; fi
           python -m pip install -q selenium==4.51.0 playwright==1.61.0
           python -m playwright install firefox
           git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$RUNNER_TEMP/core"
@@ -42,9 +43,9 @@ jobs:
       - name: The pages of the official suite
         run: |
           git clone -q --filter=blob:none --no-checkout https://github.com/SeleniumHQ/selenium "$RUNNER_TEMP/up"
-          (cd "$RUNNER_TEMP/up" && git sparse-checkout set --no-cone /common/src/web/ && git fetch -q --depth 1 origin 35c5fab4a58fa5878edb255eb7747b04ca51a015 && git checkout -q 35c5fab4a58fa5878edb255eb7747b04ca51a015)
+          (cd "$RUNNER_TEMP/up" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /common/src/web/ && git fetch -q --depth 1 origin 35c5fab4a58fa5878edb255eb7747b04ca51a015 && git checkout -q 35c5fab4a58fa5878edb255eb7747b04ca51a015)
           echo "WEB=$RUNNER_TEMP/up/common/src/web" >> "$GITHUB_ENV"
       - name: submit in a frame, stock
-        run: MSYS2_ARG_CONV_EXCL='*' python race/frame_probe.py stock
+        run: MSYS2_ARG_CONV_EXCL='*' $XVFB python race/frame_probe.py stock
       - name: submit in a frame, ours
-        run: '"$OURS" race/frame_probe.py'
+        run: '$XVFB "$OURS" race/frame_probe.py'

@@ -54,10 +54,12 @@ jobs:
           python race/waiters_probe.py playwright-stock || true
           python race/waiters_probe.py selenium-stock || true
       - name: After, with the core and Selenium branches
+        env: { INVISIBLE_CORE_PIN: allow, INVISIBLE_CORE_AUTOFIX: "off" }
         run: |
           echo "=== AFTER"
-          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@170a03429e24d9141eeeb1ddebbf7802fc711a2b" \
+          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@1a143591d5352168ced90e6e89d8201c9dfad58c" \
             "git+https://github.com/oss-invisible/selenium@4515e3f8ff735ddaa3ae650e6e861c337d116d9c"
+          "$OURS" -c "import invisible_core,inspect; from invisible_core.juggler import connection as c; print('CASE core', hasattr(c,'TARGET_GONE'))"
           "$OURS" race/close_probe.py selenium-ours || true
           "$OURS" race/close_probe.py playwright-ours || true
           "$OURS" race/waiters_probe.py playwright-ours || true

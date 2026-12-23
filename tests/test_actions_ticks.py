@@ -1,0 +1,140 @@
+"""The ticks of `ActionBuilder` and `ActionChains` on a fake engine page."""
+from __future__ import annotations
+
+import pytest
+
+from invisible_selenium.common import exceptions as exc
+from invisible_selenium.webdriver.common.action_chains import ActionChains
+from invisible_selenium.webdriver.common.actions.action_builder import ActionBuilder
+from invisible_selenium.webdriver.common.actions.pointer_input import PointerInput
+from invisible_selenium.webdriver.common.keys import Keys
+from invisible_selenium.webdriver.support.events import (AbstractEventListener,
+                                                         EventFiringWebDriver)
+
+
+class Keyboard:
+    def __init__(self, log):
+        self.log, self.modifiers = log, set()
+
+    def down(self, name):
+        self.log.append(("down", name))
+        if name == "Shift":
+            self.modifiers.add(name)
+
+    def up(self, name):
+        self.log.append(("up", name))
+        self.modifiers.discard(name)
+
+    def press(self, name):
+        self.log.append(("press", name))
+
+
+class Actions:
+    def __init__(self):
+        self.log = []
+        self.keyboard = Keyboard(self.log)
+        self.position = (0, 0)
+
+    def _viewport(self):
+        return 800, 600
+
+    def _click_plan(self, clicks):
+        return [(1.0, 1.0)] * clicks
+
+    def glide_to(self, x, y):
+        self.position = (x, y)
+        self.log.append(("move", x, y))
+
+    def mouse_down(self, *, button, clicks):
+        self.log.append(("mousedown", button, clicks))
+
+    def mouse_up(self, *, button, clicks):
+        self.log.append(("mouseup", button, clicks))
+
+    def wheel(self, dx, dy):
+        self.log.append(("wheel", dx, dy))
+
+    def _type(self, text):
+        self.log.append(("type", text))
+
+
+class Driver:
+    def __init__(self):
+        self.page = type("Page", (), {"actions": Actions()})()
+
+    def _check_alert(self):
+        pass
+
+    def _current_page(self):
+        return self.page
+
+    @property
+    def log(self):
+        return self.page.actions.log
+
+
+def test_a_double_click_counts_one_then_two():
+    d = Driver()
+    ActionChains(d).move_by_offset(10, 10).double_click().perform()
+    assert d.log == [("move", 10, 10), ("mousedown", 0, 1), ("mouseup", 0, 1),
+                     ("mousedown", 0, 2), ("mouseup", 0, 2)]
+
+
+def test_send_keys_keeps_the_typing_rhythm():
+    d = Driver()
+    ActionChains(d).send_keys("foo").perform()
+    assert d.log == [("type", "foo")]
+
+
+def test_keys_under_shift_are_pressed_one_by_one():
+    d = Driver()
+    ActionChains(d).key_down(Keys.SHIFT).send_keys("ab").key_up(Keys.SHIFT).perform()
+    assert [e[0] for e in d.log] == ["down", "press", "press", "up"]
+
+
+def test_a_button_held_by_one_perform_is_released_by_the_next():
+    d = Driver()
+    ActionChains(d).click_and_hold().perform()
+    ActionChains(d).release().perform()
+    assert d.log == [("mousedown", 0, 1), ("mouseup", 0, 1)]
+
+
+def test_clear_actions_releases_what_is_held():
+    d = Driver()
+    chain = ActionChains(d).key_down(Keys.SHIFT).click_and_hold()
+    chain.perform()
+    del d.log[:]
+    chain.reset_actions()
+    assert d.log == [("mouseup", 0, 1), ("up", "Shift")]
+    assert all(not device.actions for device in chain.w3c_actions.devices)
+
+
+def test_a_move_outside_the_viewport_is_refused():
+    with pytest.raises(exc.MoveTargetOutOfBoundsException):
+        ActionChains(Driver()).move_by_offset(-1, -1).perform()
+
+
+def test_a_touch_pointer_is_refused_by_name():
+    builder = ActionBuilder(Driver(), mouse=PointerInput("touch", "finger"))
+    builder.pointer_action.pointer_down()
+    with pytest.raises(exc.InvalidArgumentException, match="touch pointer"):
+        builder.perform()
+
+
+def test_pen_properties_on_a_mouse_are_refused_by_name():
+    builder = ActionBuilder(Driver())
+    builder.pointer_action.pointer_down(pressure=0.3)
+    with pytest.raises(exc.InvalidArgumentException, match="pressure"):
+        builder.perform()
+
+
+def test_scrolling_goes_in_notches():
+    d = Driver()
+    ActionChains(d).scroll_by_amount(0, 250).perform()
+    assert [e[0] for e in d.log] == ["wheel"] * 3
+    assert sum(e[2] for e in d.log) == pytest.approx(250)
+
+
+def test_the_event_firing_driver_wants_a_driver():
+    with pytest.raises(exc.WebDriverException):
+        EventFiringWebDriver(Driver(), AbstractEventListener())

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
+  `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
+  `ActionChains.w3c_actions`, and `EventFiringWebDriver` with
+  `AbstractEventListener`. Actions run tick by tick as in WebDriver; the
+  pointer still travels along a drawn path and keys keep their typing rhythm.
+  Touch and pen pointers, and pen properties on a mouse, are refused by name:
+  the browser declares a mouse.
+
 ### Fixed
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with
   a self-signed or otherwise invalid certificate is loaded, and the

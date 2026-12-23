@@ -1,7 +1,8 @@
 # The upstream test suite of SeleniumHQ/selenium (the commit in official_suite/SHA) on this package, judged against stock selenium on the
 # same tests. The suite is downloaded, never edited, and no test runs twice. official_suite/judge.py gives the one verdict: a test whose
 # outcome here is not the outcome on the stock client is red unless official_suite/differences.tsv lists it, a listed one that passes is
-# red, and the list may only shorten. The stock side (selenium, geckodriver and a retail Firefox) runs only when the version of this
+# red, and the list may only shorten. The judge, hand.py, rules.py and
+# groups.tsv are those of the base (from_base.py). The stock side (selenium, geckodriver and a retail Firefox) runs only when the version of this
 # package, the commit of the suite or a list changes; in every other round its outcomes are those of official_suite/stock.tsv.
 # Called by tests.yml, whose `gate` needs it, and by publish.yml.
 name: official-suite
@@ -64,6 +65,16 @@ jobs:
         with: { fetch-depth: 1, persist-credentials: false }
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: '3.11' }
+      - name: The judge and its exceptions, from the base
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+        run: |
+          [ -n "$BASE" ] || { echo "the plan job gave no base commit"; exit 1; }
+          for attempt in 1 2 3; do
+            git fetch --quiet --depth=1 origin "$BASE" && break
+            [ "$attempt" = 3 ] && exit 1; sleep 10
+          done
+          python official_suite/from_base.py "$BASE"
       - name: Paths, display and no real sites
         run: |
           temp="$RUNNER_TEMP"
@@ -173,6 +184,7 @@ jobs:
             git fetch --quiet --depth=1 origin "$BASE" && break
             [ "$attempt" = 3 ] && exit 1; sleep 10
           done
+          python official_suite/from_base.py "$BASE"
           FLAGS=(--base "$BASE")
           case "$SIDES" in *stock*) FLAGS+=(--stock) ;; esac
           if [ "$RELEASE" = true ]; then FLAGS+=(--release); fi

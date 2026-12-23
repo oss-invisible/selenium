@@ -29,8 +29,10 @@
   sees no script of it.
 
 ### Fixed
-- A click that closes its own window (`window.close()`) returns, as with
-  geckodriver. It raised "the page did not handle mouse event" 5 s later.
+- A command that closes its own window (`window.close()` from a click, a key,
+  an action chain or a script) returns, as with geckodriver. A click raised
+  "the page did not handle mouse event" 5 s later; the others raised
+  `WebDriverException`.
 - A frame, document or window that goes while a command is reading it is
   reported with Selenium's exceptions (`NoSuchWindowException`,
   `StaleElementReferenceException`), never with an error of the engine, and

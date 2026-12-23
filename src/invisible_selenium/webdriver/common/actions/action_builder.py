@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from .... import _bridge
 from . import _perform, interaction
 from .key_actions import KeyActions
 from .key_input import KeyInput
@@ -68,7 +69,8 @@ class ActionBuilder:
         ticks = [(d, d.actions) for d in queued]
         for device in queued:
             device.actions = []
-        _perform.perform(self.driver, ticks)
+        with _bridge.closing_own_window(self.driver._current_page()):
+            _perform.perform(self.driver, ticks)
 
     def clear_actions(self) -> None:
         """Releases every key and button still held."""

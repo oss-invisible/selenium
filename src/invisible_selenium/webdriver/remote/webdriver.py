@@ -840,7 +840,9 @@ class WebDriver:
             except KeyError:
                 raise exc.JavascriptException(
                     "Pinned script could not be found: %s" % (script.id,)) from None
-        return self._run_script(script, args, is_async=False)
+        with _bridge.closing_own_window(self._current_page()):
+            return self._run_script(script, args, is_async=False)
+        return None
 
     # ── pinned scripts ──────────────────────────────────────────────────────
     # Kept by the client, as Selenium's: the page receives the script only
@@ -870,7 +872,9 @@ class WebDriver:
     def execute_async_script(self, script: str, *args):
         """Runs asynchronous JavaScript: the last argument is a callback the
         script calls with its result."""
-        return self._run_script(script, args, is_async=True)
+        with _bridge.closing_own_window(self._current_page()):
+            return self._run_script(script, args, is_async=True)
+        return None
 
     def _run_script(self, script, args, *, is_async: bool):
         self._check_alert()

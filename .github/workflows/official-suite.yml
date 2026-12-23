@@ -35,7 +35,10 @@ jobs:
         env:
           REF: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || 'main' }}
         run: |
-          git fetch --quiet --depth=1 origin "$REF"
+          for attempt in 1 2 3; do
+            git fetch --quiet --depth=1 origin "$REF" && break
+            [ "$attempt" = 3 ] && exit 1; sleep 10
+          done
           echo "base=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
       - name: The sides of the round
         id: plan
@@ -88,7 +91,10 @@ jobs:
           git config core.longpaths true
           printf '%s\n' /py/conftest.py /py/pyproject.toml /py/test/ /common/src/web/ /common/extensions/ /javascript/atoms/ /LICENSE \
             | MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone --stdin
-          git fetch -q --depth 1 --filter=blob:none https://github.com/SeleniumHQ/selenium "$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/official_suite/SHA")"
+          for attempt in 1 2 3; do
+            git fetch -q --depth 1 --filter=blob:none https://github.com/SeleniumHQ/selenium "$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/official_suite/SHA")" && break
+            [ "$attempt" = 3 ] && exit 1; sleep 10
+          done
           git checkout -q FETCH_HEAD
           git log -1 --format=%H
       - name: What the tests of the suite import
@@ -99,7 +105,11 @@ jobs:
       - name: The stock side
         if: matrix.side == 'stock'
         run: |
-          git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$T/core"
+          for attempt in 1 2 3; do
+            rm -rf "$T/core"
+            git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$T/core" && break
+            [ "$attempt" = 3 ] && exit 1; sleep 10
+          done
           (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
             && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)
           python "$T/core/scripts/retail/firefox_build.py" fetch --version 159.0 --work "$T/retail"
@@ -109,7 +119,7 @@ jobs:
             asset=geckodriver-v0.37.1-linux64.tar.gz; sum=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e; exe=geckodriver
           fi
           mkdir "$T/gecko"
-          curl -sSfL --max-time 300 -o "$T/$asset" "https://github.com/mozilla/geckodriver/releases/download/v0.37.1/$asset"
+          curl -sSfL --retry 3 --retry-all-errors --max-time 300 -o "$T/$asset" "https://github.com/mozilla/geckodriver/releases/download/v0.37.1/$asset"
           echo "$sum  $T/$asset" | sha256sum -c -
           case "$asset" in *.zip) python -m zipfile -e "$T/$asset" "$T/gecko" ;; *) tar -xzf "$T/$asset" -C "$T/gecko" ;; esac
           binary="$(python -c "import json,os,sys; w=sys.argv[1]; print(os.path.join(w, json.load(open(w + '/build.json'))['binary']).replace(os.sep, '/'))" "$T/retail" | tr -d '\r')"
@@ -159,7 +169,10 @@ jobs:
           RELEASE: ${{ inputs.release }}
         run: |
           [ -n "$BASE" ] || { echo "the plan job gave no base commit"; exit 1; }
-          git fetch --quiet --depth=1 origin "$BASE"
+          for attempt in 1 2 3; do
+            git fetch --quiet --depth=1 origin "$BASE" && break
+            [ "$attempt" = 3 ] && exit 1; sleep 10
+          done
           FLAGS=(--base "$BASE")
           case "$SIDES" in *stock*) FLAGS+=(--stock) ;; esac
           if [ "$RELEASE" = true ]; then FLAGS+=(--release); fi

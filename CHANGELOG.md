@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- A click that closes its own window (`window.close()`) returns, as with
+  geckodriver. It raised "the page did not handle mouse event" 5 s later.
+
 ## [77.12.0] - 2026-12-22
 
 The version number now says which engine it drives: the first number is the

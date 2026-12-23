@@ -8,6 +8,8 @@
   view (a bar fixed at the bottom, a horizontal scrollbar): the button is
   scrolled to the centre and clicked there. It used to raise
   `ElementClickInterceptedException` where Selenium submits.
+- A click that navigates now honours the page load timeout from the moment
+  the button goes down, as Selenium with geckodriver does.
 
 ## [77.12.0] - 2026-12-22
 

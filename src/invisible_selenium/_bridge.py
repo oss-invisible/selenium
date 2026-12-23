@@ -35,6 +35,9 @@ def css_for(by: str, value: str) -> Tuple[str, str]:
     if by == "name":
         return "css selector", '[name="%s"]' % value
     if by == "class name":
+        if value and any(c.isspace() for c in value.strip()):
+            raise exc.InvalidSelectorException(
+                "Compound class names are not allowed.")
         return "css selector", ".%s" % value
     if by == "tag name":
         return "css selector", value
@@ -310,12 +313,13 @@ class Marshal:
     def arguments(self, values) -> Tuple[List[dict], bool]:
         """Protocol arguments, and whether any element sits INSIDE a list or a
         dict (which needs the placeholder path)."""
+        from .webdriver.remote.shadowroot import ShadowRoot
         from .webdriver.remote.webelement import WebElement
 
         nested: List[Any] = []
 
         def plain(v, top):
-            if isinstance(v, WebElement):
+            if isinstance(v, (WebElement, ShadowRoot)):
                 if top:
                     return {"objectId": self._element_into_page(v)}
                 nested.append(v)
@@ -324,6 +328,10 @@ class Marshal:
                 return [plain(x, False) for x in v]
             if isinstance(v, dict):
                 return {str(k): plain(x, False) for k, x in v.items()}
+            if v is not None and not isinstance(v, (str, int, float)):
+                # What Selenium's `json.dumps` of the command says.
+                raise TypeError("Object of type %s is not JSON serializable"
+                                % type(v).__name__)
             return v
 
         args = []
@@ -357,10 +365,17 @@ class Marshal:
         if subtype == "null":
             return None
         if subtype == "node":
+            is_shadow_root = self.inj.call_raw(
+                self.ctx, "(n) => n.nodeType === 11 && !!n.host",
+                [{"objectId": oid}]).get("value")
             adopted = self.inj.adopt(self.frame_id, oid)
             if not adopted:
                 raise exc.StaleElementReferenceException(
                     "The script returned a node that could not be carried back")
+            if is_shadow_root:
+                from .webdriver.remote.shadowroot import ShadowRoot
+                return ShadowRoot(self.driver, self.page, self.frame_id,
+                                  adopted)
             return WebElement(self.driver, self.page, self.frame_id, adopted)
         if kind == "function":
             return {}

@@ -1,7 +1,13 @@
-"""`ScrollOrigin`: where a wheel scroll starts, like Selenium's."""
+"""The wheel input source, and `ScrollOrigin`: where a scroll starts."""
 from __future__ import annotations
 
-from typing import Union
+from typing import Optional, Union
+
+from ....common import exceptions as exc
+from . import interaction
+from .input_device import InputDevice
+
+_ELEMENT_KEY = "element-6066-11e4-a52e-4f735466cecf"
 
 
 class ScrollOrigin:
@@ -31,4 +37,29 @@ class ScrollOrigin:
         return self._y_offset
 
 
-__all__ = ["ScrollOrigin"]
+class WheelInput(InputDevice):
+    def __init__(self, name: Optional[str] = None) -> None:
+        super().__init__(name)
+        self.type = interaction.WHEEL
+
+    def create_scroll(self, x: int, y: int, delta_x: int, delta_y: int,
+                      duration: int, origin) -> None:
+        for value in (x, y, delta_x, delta_y):
+            if not isinstance(value, int):
+                raise exc.InvalidArgumentException(
+                    "Expected an integer, got %r" % (value,))
+        self.add_action({"type": "scroll", "x": x, "y": y, "deltaX": delta_x,
+                         "deltaY": delta_y, "duration": duration,
+                         "origin": origin})
+
+    def encode(self) -> dict:
+        actions = []
+        for action in self.actions:
+            origin = action.get("origin")
+            if origin is not None and not isinstance(origin, str):
+                action = dict(action, origin={_ELEMENT_KEY: origin.id})
+            actions.append(action)
+        return {"type": self.type, "id": self.name, "actions": actions}
+
+
+__all__ = ["ScrollOrigin", "WheelInput"]

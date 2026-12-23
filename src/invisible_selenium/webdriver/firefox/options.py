@@ -10,7 +10,6 @@ from typing import Any, Dict
 
 from ..common.options import ArgOptions
 from ...common.exceptions import UnknownMethodException
-from ..remote.webdriver import _LOAD_STATE
 
 
 class Options(ArgOptions):

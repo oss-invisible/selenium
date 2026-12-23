@@ -62,6 +62,20 @@ _CLICK_UNLOAD_WINDOW = 0.05
 _CLICK_UNLOAD_TIMEOUT = 5.0
 
 
+_BIDI = "WebDriver BiDi is not offered"
+_AUTHN = "WebAuthn virtual authenticators are not offered"
+
+
+def _refused_method(name: str, why: str):
+    def refuse(self, *args, **kwargs):
+        raise exc.UnknownMethodException("%s is not supported: %s" % (name, why))
+    return refuse
+
+
+def _refused_property(name: str, why: str) -> property:
+    return property(_refused_method(name, why))
+
+
 class WebDriver:
     """Same methods and properties as `selenium.webdriver.remote.webdriver.WebDriver`.
 
@@ -1093,6 +1107,27 @@ class WebDriver:
     # ── the rest of Selenium's surface, refused by name ─────────────────────
     def print_page(self, print_options=None) -> str:
         raise exc.UnknownMethodException("print_page is not supported")
+
+    # ── Selenium's features this browser does not offer: refused by name ────
+    script = _refused_property("driver.script", _BIDI)
+    network = _refused_property("driver.network", _BIDI)
+    browser = _refused_property("driver.browser", _BIDI)
+    _session = _refused_property("driver._session", _BIDI)
+    browsing_context = _refused_property("driver.browsing_context", _BIDI)
+    storage = _refused_property("driver.storage", _BIDI)
+    permissions = _refused_property("driver.permissions", _BIDI)
+    webextension = _refused_property("driver.webextension", _BIDI)
+    emulation = _refused_property("driver.emulation", _BIDI)
+    input = _refused_property("driver.input", _BIDI)
+    request = _refused_property("driver.request", "there is no request context of the client")
+    add_virtual_authenticator = _refused_method("add_virtual_authenticator", _AUTHN)
+    remove_virtual_authenticator = _refused_method("remove_virtual_authenticator", _AUTHN)
+    virtual_authenticator_id = _refused_property("virtual_authenticator_id", _AUTHN)
+    add_credential = _refused_method("add_credential", _AUTHN)
+    get_credentials = _refused_method("get_credentials", _AUTHN)
+    remove_credential = _refused_method("remove_credential", _AUTHN)
+    remove_all_credentials = _refused_method("remove_all_credentials", _AUTHN)
+    set_user_verified = _refused_method("set_user_verified", _AUTHN)
 
     def get_log(self, log_type):
         raise exc.UnknownMethodException("get_log is not supported")

@@ -12,6 +12,8 @@
   the browser declares a mouse.
 
 ### Fixed
+- The script timeout of `execute_async_script` is counted in the page, as on
+  the stock client: a callback after it raises `TimeoutException`.
 
 - As on the stock client: a stale element's `text` and `is_displayed` raise,
   `location_once_scrolled_into_view` scrolls with `scrollIntoView(true)`, a

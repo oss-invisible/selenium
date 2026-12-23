@@ -249,6 +249,8 @@ def translate(error: BaseException) -> BaseException:
     if isinstance(error, exc.WebDriverException):
         return error
     text = str(error)
+    if SCRIPT_TIMED_OUT in text:
+        return exc.TimeoutException(text)
     if isinstance(error, TargetClosedError):
         return exc.NoSuchWindowException(
             "Browsing context has been discarded: %s" % text)
@@ -418,7 +420,23 @@ class Marshal:
         self._owned.clear()
 
 
-def script_declaration(body: str, nested: bool, *, is_async: bool) -> str:
+#: What the rejection of `script_declaration`'s own timer says, so that
+#: `translate` knows it. It never reaches the page.
+SCRIPT_TIMED_OUT = "invisible_selenium: the script timeout passed"
+
+#: ⛔ THE SCRIPT TIMEOUT IS COUNTED IN THE PAGE, as Marionette counts it, so a
+#: loaded machine does not make a late reply a `TimeoutException`. NOT with
+#: `setTimeout`: it takes the next number of the window's timer ids, which the
+#: page reads from its own next one, while Marionette's timer is the browser's.
+#: `AbortSignal.timeout` takes none (`TimeoutManager::GetTimeoutId`). Every name
+#: resolves in the caller's world to the standard one, whatever the page put
+#: there.
+_EXPIRY = ("new Promise((__n, __j) => AbortSignal.timeout(%%d).addEventListener("
+           "'abort', () => __j(new Error('%s'))))" % SCRIPT_TIMED_OUT)
+
+
+def script_declaration(body: str, nested: bool, *, is_async: bool,
+                       timeout_ms: int = 30000) -> str:
     """The function the page runs for `execute_script`/`execute_async_script`.
 
     ⛔ THE BODY IS THE CALLER'S AND NOTHING ELSE RUNS IN THE PAGE when the
@@ -433,8 +451,12 @@ def script_declaration(body: str, nested: bool, *, is_async: bool) -> str:
     if is_async:
         # The callback Selenium appends as the last argument. Index assignment
         # rather than `push`: no method of the page's Array.prototype is called.
-        call = ("function(...__a) { return new Promise((__r) => {"
-                " __a[__a.length] = __r; (%s).apply(this, __a); }); }" % inner)
+        # The timer is armed before the script runs, and the script's own
+        # promise comes first in the race: what settled in time wins.
+        call = ("function(...__a) { const __x = %s;"
+                " return Promise.race([new Promise((__r) => {"
+                " __a[__a.length] = __r; (%s).apply(this, __a); }), __x]); }"
+                % (_EXPIRY % timeout_ms, inner))
         if not nested:
             return call
         target = "(%s)" % call

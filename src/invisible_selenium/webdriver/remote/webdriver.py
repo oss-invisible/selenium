@@ -775,8 +775,9 @@ class WebDriver:
                 protocol_args, nested = marshal.arguments(args)
             except ContextDestroyed as e:
                 raise _bridge.translate(e) from None
-            declaration = _bridge.script_declaration(script, nested,
-                                                     is_async=is_async)
+            declaration = _bridge.script_declaration(
+                script, nested, is_async=is_async,
+                timeout_ms=int(timeout * 1000))
             try:
                 remote = page.injected.call_raw(marshal.ctx, declaration,
                                                 protocol_args,

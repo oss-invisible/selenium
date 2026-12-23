@@ -808,8 +808,6 @@ test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_active_element_with_modifier_with_keyboard[firefox]	windows	F203-actions
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_element_with_keyboard[firefox]	linux	F203-actions
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_element_with_keyboard[firefox]	windows	F203-actions
-test.selenium.webdriver.common.lab_tests::test_accept_insecure_certs_reaches_a_self_signed_server	linux	F203-behaviour
-test.selenium.webdriver.common.lab_tests::test_accept_insecure_certs_reaches_a_self_signed_server	windows	F203-behaviour
 test.selenium.webdriver.common.position_and_size_tests::test_should_get_coordinates_of_an_invisible_element[firefox]	linux	F203-behaviour
 test.selenium.webdriver.common.position_and_size_tests::test_should_get_coordinates_of_an_invisible_element[firefox]	windows	F203-behaviour
 test.selenium.webdriver.common.print_pdf_tests::test_pdf_with_2_pages[firefox]	linux	F203-print

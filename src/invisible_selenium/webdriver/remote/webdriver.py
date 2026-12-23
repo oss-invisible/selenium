@@ -49,6 +49,12 @@ _LOAD_STATE = {"normal": "load", "eager": "domcontentloaded", "none": None}
 _STOPPED_BY_THE_PAGE = "NS_BINDING_ABORTED"
 
 
+#: What the reply is given over the script timeout: the time the message takes
+#: to reach the page, where Marionette starts its own timer. A whole second let
+#: a script that ran past its timeout answer as if it had not.
+_SCRIPT_DELIVERY = 0.1
+
+
 def _waited_through(e: NavigationError) -> bool:
     """A navigation that ended without its document in a way Marionette's
     classic `get` waits through: stopped by the page, or replaced by another
@@ -829,7 +835,7 @@ class WebDriver:
             try:
                 remote = page.injected.call_raw(marshal.ctx, declaration,
                                                 protocol_args,
-                                                timeout=timeout + 1)
+                                                timeout=timeout + _SCRIPT_DELIVERY)
             except ContextDestroyed as e:
                 if any("objectId" in a for a in protocol_args):
                     raise _bridge.translate(e) from None

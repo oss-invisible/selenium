@@ -16,6 +16,8 @@
   sees no script of it.
 
 ### Fixed
+- The script timeout now ends a script when it says: the client waited a second
+  longer, so a script past its timeout could still answer.
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with
   a self-signed or otherwise invalid certificate is loaded, and the
   capabilities say True. It was accepted and ignored. The default stays False,

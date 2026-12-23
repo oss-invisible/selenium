@@ -68,6 +68,14 @@ try:
             print(f"CASE {attempt} after {driver.execute_script(LOOK)}", flush=True)
             time.sleep(1)
             print(f"CASE {attempt} later {driver.execute_script(LOOK)}", flush=True)
+        driver.get(URL)
+        driver.switch_to.frame(driver.find_element(By.NAME, "third"))
+        button = driver.find_element(By.ID, "checky").find_element(By.XPATH, "./ancestor::form//input[@type='submit']")
+        try:
+            button.click()
+            print(f"CASE {attempt} buttonclick RETURNED", flush=True)
+        except Exception as error:
+            print(f"CASE {attempt} buttonclick RAISED {type(error).__name__}: {str(error).splitlines()[0][:200]}", flush=True)
         driver.switch_to.default_content()
 finally:
     driver.quit()

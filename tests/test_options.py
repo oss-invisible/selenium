@@ -2,7 +2,7 @@
 import pytest
 
 from invisible_selenium import webdriver
-from invisible_selenium.common.exceptions import InvalidArgumentException
+from invisible_selenium.common.exceptions import InvalidArgumentException, UnexpectedAlertPresentException
 from invisible_selenium.webdriver.common.timeouts import Timeouts
 from invisible_selenium.webdriver.common.options import ArgOptions
 from invisible_selenium.webdriver.common.proxy import Proxy, ProxyType
@@ -51,3 +51,25 @@ def test_the_timeouts_of_the_options_are_the_sessions(monkeypatch):
     driver = webdriver.Firefox(options=options)
     assert driver.timeouts.implicit_wait == 1.5 and driver.timeouts.script == 2
     assert driver.timeouts.page_load == 300
+
+
+@pytest.mark.parametrize("behavior, answered", [("ignore", 0), ("dismiss and notify", 1)])
+def test_the_unhandled_prompt_behavior_is_carried_out(monkeypatch, behavior, answered):
+    sent = []
+
+    class Page:
+        def send(self, method, params, **kwargs):
+            sent.append(method)
+
+    monkeypatch.setattr(webdriver.Firefox, "_launch",
+                        lambda self: setattr(self, "_timeouts", Timeouts(0, 300, 30)))
+    monkeypatch.setattr(webdriver.Firefox, "_teardown", lambda self: None)
+    options = webdriver.FirefoxOptions()
+    options.unhandled_prompt_behavior = behavior
+    driver = webdriver.Firefox(options=options)
+    driver._current_page = Page
+    driver._pending_dialog = lambda page: {"dialogId": "1", "type": "alert", "message": "m"}
+    driver._dialog_answered = lambda page: None
+    with pytest.raises(UnexpectedAlertPresentException, match=behavior.split()[0]):
+        driver._check_alert()
+    assert sent.count("Page.handleDialog") == answered

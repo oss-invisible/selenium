@@ -48,7 +48,10 @@ def _motion_available() -> bool:
 #: The capabilities of `Options` that reach the browser.
 _CAPABILITIES = frozenset((
     "browserName", "pageLoadStrategy", "acceptInsecureCerts", "timeouts",
-    Options.KEY))
+    "unhandledPromptBehavior", Options.KEY))
+
+#: The two prompt behaviours `_check_alert` carries out.
+_PROMPT_BEHAVIORS = ("dismiss and notify", "ignore")
 
 
 def _refuse_what_does_not_reach_the_browser(options) -> None:
@@ -60,6 +63,11 @@ def _refuse_what_does_not_reach_the_browser(options) -> None:
         if name not in _CAPABILITIES:
             raise exc.InvalidArgumentException(
                 "the capability %s is not supported" % name)
+    behavior = options.unhandled_prompt_behavior
+    if behavior is not None and behavior not in _PROMPT_BEHAVIORS:
+        raise exc.InvalidArgumentException(
+            "the capability unhandledPromptBehavior is not supported with "
+            "the value %r" % (behavior,))
 
 
 class WebDriver(_session.CommonLaunch, RemoteWebDriver):
@@ -120,6 +128,8 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         if options is not None:
             _refuse_what_does_not_reach_the_browser(options)
             self._page_load_strategy = options.page_load_strategy
+            if options.unhandled_prompt_behavior is not None:
+                self._prompt_behavior = options.unhandled_prompt_behavior
             # geckodriver refuses anything but a boolean; a truthy string
             # silently read as False or True is what this must not do.
             if not isinstance(options.accept_insecure_certs, bool):

@@ -47,3 +47,21 @@ jobs:
         run: |
           python race/close_probe.py selenium-stock || true
           python race/close_probe.py playwright-stock || true
+      - name: Waiters, before and originals
+        run: |
+          "$OURS" race/waiters_probe.py playwright-ours || true
+          "$OURS" race/waiters_probe.py selenium-ours || true
+          python race/waiters_probe.py playwright-stock || true
+          python race/waiters_probe.py selenium-stock || true
+      - name: After, with the core and Selenium branches
+        run: |
+          echo "=== AFTER"
+          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@170a03429e24d9141eeeb1ddebbf7802fc711a2b" \
+            "git+https://github.com/oss-invisible/selenium@4515e3f8ff735ddaa3ae650e6e861c337d116d9c"
+          "$OURS" race/close_probe.py selenium-ours || true
+          "$OURS" race/close_probe.py playwright-ours || true
+          "$OURS" race/waiters_probe.py playwright-ours || true
+          "$OURS" race/waiters_probe.py selenium-ours || true
+          "$OURS" -m pip install -q pytest
+          git clone -q --depth 1 -b r78/click-that-closes https://github.com/oss-invisible/selenium "$RUNNER_TEMP/sel"
+          (cd "$RUNNER_TEMP/sel" && "$OURS" -m pytest -q tests/test_a_click_that_closes_its_window_e2e.py)

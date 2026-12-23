@@ -76,6 +76,7 @@ class WebDriver:
     #: `Options.accept_insecure_certs`. False unless asked for, as a Firefox a
     #: person installed: an invalid certificate is an error page.
     _accept_insecure_certs = False
+    _prompt_behavior = "dismiss and notify"
 
     def _attach(self, browser, context) -> None:
         self._browser = browser
@@ -98,7 +99,7 @@ class WebDriver:
                      # leaves out the zero ones, which is for SETTING.
                      "timeouts": {"implicit": 0, "pageLoad": 300000,
                                   "script": 30000},
-                     "unhandledPromptBehavior": "dismiss and notify"}
+                     "unhandledPromptBehavior": self._prompt_behavior}
 
     # ── session ─────────────────────────────────────────────────────────────
     @property
@@ -205,6 +206,12 @@ class WebDriver:
         dialog = self._pending_dialog(page)
         if dialog is None:
             return
+        if self._prompt_behavior == "ignore":
+            # The dialog stays open for the client, and the command says so.
+            raise exc.UnexpectedAlertPresentException(
+                alert_text=dialog.get("message") or "",
+                msg='Unexpected %s dialog detected. Performed handler "ignore"'
+                    % (dialog.get("type") or "alert"))
         self._dialog_answered(page)
         try:
             page.send("Page.handleDialog",

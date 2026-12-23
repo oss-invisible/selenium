@@ -47,6 +47,31 @@ def _motion_available() -> bool:
     return True
 
 
+#: The capabilities of `Options` that reach the browser.
+_CAPABILITIES = frozenset((
+    "browserName", "pageLoadStrategy", "acceptInsecureCerts", "timeouts",
+    "unhandledPromptBehavior", Options.KEY))
+
+#: The two prompt behaviours `_check_alert` carries out.
+_PROMPT_BEHAVIORS = ("dismiss and notify", "ignore")
+
+
+def _refuse_what_does_not_reach_the_browser(options) -> None:
+    """A capability the launch would drop is refused, never ignored."""
+    if options.proxy is not None:
+        raise exc.InvalidArgumentException(
+            "Options.proxy is not supported: pass proxy= to webdriver.Firefox")
+    for name in options.to_capabilities():
+        if name not in _CAPABILITIES:
+            raise exc.InvalidArgumentException(
+                "the capability %s is not supported" % name)
+    behavior = options.unhandled_prompt_behavior
+    if behavior is not None and behavior not in _PROMPT_BEHAVIORS:
+        raise exc.InvalidArgumentException(
+            "the capability unhandledPromptBehavior is not supported with "
+            "the value %r" % (behavior,))
+
+
 class WebDriver(_session.CommonLaunch, RemoteWebDriver):
     """Launches the patched Firefox with a deterministic profile.
 
@@ -103,7 +128,10 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         extra_args = list(extra_args or [])
         extra_prefs = dict(extra_prefs or {})
         if options is not None:
+            _refuse_what_does_not_reach_the_browser(options)
             self._page_load_strategy = options.page_load_strategy
+            if options.unhandled_prompt_behavior is not None:
+                self._prompt_behavior = options.unhandled_prompt_behavior
             # geckodriver refuses anything but a boolean; a truthy string
             # silently read as False or True is what this must not do.
             if not isinstance(options.accept_insecure_certs, bool):
@@ -165,6 +193,12 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         except BaseException:
             self._teardown()
             raise
+
+        # The session timeouts of the options, in milliseconds as W3C has them.
+        for name, value in ((options.timeouts if options is not None else None)
+                            or {}).items():
+            {"implicit": self.implicitly_wait, "script": self.set_script_timeout,
+             "pageLoad": self.set_page_load_timeout}[name](value / 1000)
 
     # ── the launch ──────────────────────────────────────────────────────────
     def _launch(self) -> None:

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- `locate_with` and the relative locators (`above`, `below`, `to_left_of`,
+  `to_right_of`, `near` and the `straight_*` forms) in `find_element` and
+  `find_elements`. The geometry runs in the client's isolated world: the page
+  sees no script of it.
+
 ### Fixed
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with
   a self-signed or otherwise invalid certificate is loaded, and the

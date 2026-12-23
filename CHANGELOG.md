@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Pinned scripts: `pin_script`, `unpin`, `get_pinned_scripts` and `ScriptKey`.
 - `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
   `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
   `ActionChains.w3c_actions`, and `EventFiringWebDriver` with

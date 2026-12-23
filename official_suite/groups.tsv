@@ -4,7 +4,6 @@ F203-behaviour	1	yes	-	a call ends differently than on the stock client: window 
 F203-color	1	yes	-	not written: selenium.webdriver.support.color	src/invisible_selenium/webdriver/support
 F203-locate	1	yes	-	not written: locate_with and the relative locators	src/invisible_selenium/webdriver/support
 F203-options	1	yes	-	not written: selenium.webdriver.common.options and what the Options of Firefox inherit from it	src/invisible_selenium/webdriver/common; src/invisible_selenium/webdriver/firefox
-F203-pin	1	yes	-	not written: pin_script and ScriptKey	src/invisible_selenium/webdriver/remote
 F203-print	1	yes	-	not written: print_page and PrintOptions	src/invisible_selenium/webdriver/remote/webdriver.py print_page
 F203-authn	3	yes	-	WebAuthn virtual authenticators are left out, as in the Playwright wrapper; still to be refused by name	invisible_playwright src/invisible_playwright/_juggler/perimeter.py
 F203-bidi	3	yes	-	the public WebDriver BiDi modules are not offered; still to be refused by name	src/invisible_selenium/webdriver/common has no bidi package

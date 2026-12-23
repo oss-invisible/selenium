@@ -26,6 +26,7 @@ import uuid
 import warnings
 from typing import Any, Dict, List, Optional
 
+from .script_key import ScriptKey
 from ... import _bridge, _serde
 from invisible_core.juggler.connection import Interrupted
 from invisible_core.juggler.injected import ContextDestroyed
@@ -84,6 +85,8 @@ class WebDriver:
         self._page = None
         self._frame: Optional[str] = None
         self._timeouts = Timeouts(implicit_wait=0, page_load=300, script=30)
+        #: Scripts kept by `pin_script`, by the id of their key.
+        self.pinned_scripts: dict = {}
         self._dialogs: Dict[str, dict] = {}
         self._dialogs_lock = threading.Lock()
         self._watched: set = set()
@@ -745,7 +748,38 @@ class WebDriver:
         included; the result comes back as Python values, with elements as
         WebElements. A returned promise is awaited, as W3C specifies.
         """
+        if isinstance(script, ScriptKey):
+            try:
+                script = self.pinned_scripts[script.id]
+            except KeyError:
+                raise exc.JavascriptException(
+                    "Pinned script could not be found: %s" % (script.id,)) from None
         return self._run_script(script, args, is_async=False)
+
+    # ── pinned scripts ──────────────────────────────────────────────────────
+    # Kept by the client, as Selenium's: the page receives the script only
+    # when `execute_script` runs it.
+    def pin_script(self, script: str, script_key=None) -> ScriptKey:
+        warnings.warn("pin_script is deprecated, use driver.script.pin() instead",
+                      DeprecationWarning, stacklevel=2)
+        key = ScriptKey(script_key)
+        self.pinned_scripts[key.id] = script
+        return key
+
+    def unpin(self, script_key: ScriptKey) -> None:
+        warnings.warn("unpin is deprecated, use driver.script.unpin() instead",
+                      DeprecationWarning, stacklevel=2)
+        try:
+            self.pinned_scripts.pop(script_key.id)
+        except KeyError:
+            raise KeyError("No script with key: %s existed in %s"
+                           % (script_key, self.pinned_scripts)) from None
+
+    def get_pinned_scripts(self) -> list:
+        warnings.warn(
+            "get_pinned_scripts is deprecated, use driver.script.pin() to manage "
+            "preload scripts instead", DeprecationWarning, stacklevel=2)
+        return list(self.pinned_scripts)
 
     def execute_async_script(self, script: str, *args):
         """Runs asynchronous JavaScript: the last argument is a callback the

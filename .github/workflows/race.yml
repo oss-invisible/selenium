@@ -42,5 +42,16 @@ jobs:
       - name: goto while the page closes, with the core branch
         env: { INVISIBLE_CORE_PIN: allow, INVISIBLE_CORE_AUTOFIX: "off" }
         run: |
-          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@1a143591d5352168ced90e6e89d8201c9dfad58c"
+          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@fff7ff3b80ef50f0392be3b47573fccd7a5a12ce"
           "$OURS" race/goto_probe.py
+      - name: The e2e of the two branches with the core branch
+        env: { INVISIBLE_CORE_PIN: allow, INVISIBLE_CORE_AUTOFIX: "off" }
+        run: |
+          "$OURS" -m pip install -q pytest pytest-timeout
+          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@fff7ff3b80ef50f0392be3b47573fccd7a5a12ce" \
+            "git+https://github.com/oss-invisible/selenium@b158b2da9b5fd2915d1bc7b811abaddab4dfe95a" \
+            "git+https://github.com/oss-invisible/playwright@fix/78-f203-a-closed-page-ends-its-commands"
+          git clone -q --depth 1 -b r78/click-that-closes https://github.com/oss-invisible/selenium "$RUNNER_TEMP/sel"
+          git clone -q --depth 1 -b fix/78-f203-a-closed-page-ends-its-commands https://github.com/oss-invisible/playwright "$RUNNER_TEMP/pw"
+          (cd "$RUNNER_TEMP/sel" && "$OURS" -m pytest -q tests/test_a_click_that_closes_its_window_e2e.py)
+          (cd "$RUNNER_TEMP/pw" && "$OURS" -m pytest -v -o addopts= tests/test_a_click_that_closes_its_page_e2e.py)

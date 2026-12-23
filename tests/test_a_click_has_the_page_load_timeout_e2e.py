@@ -10,6 +10,7 @@ import threading
 
 import pytest
 
+from invisible_selenium import webdriver
 from invisible_selenium.common import exceptions as exc
 from invisible_selenium.webdriver.common.by import By
 
@@ -41,6 +42,13 @@ def site():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield "http://127.0.0.1:%d" % server.server_port
     server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def driver(firefox_binary):
+    d = webdriver.Firefox(seed=4302, binary_path=firefox_binary, headless=True)
+    yield d
+    d.quit()
 
 
 def test_a_click_times_out_at_a_limit_shorter_than_the_load(driver, site):

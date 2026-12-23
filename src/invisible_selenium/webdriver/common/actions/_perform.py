@@ -12,14 +12,56 @@ from __future__ import annotations
 
 import random
 import time
+from typing import NamedTuple, Optional
 
 from .... import _bridge
 from ....common import exceptions as exc
 
-#: The Windows double-click time and distance, in ms and CSS px: a second
-#: press of the same button within them counts 2, then 3.
+#: The Windows default mouse settings: the double-click time in ms, and the
+#: size of the double-click rectangle and of the movement threshold in px.
 _DOUBLE_CLICK_MS = 500
 _DOUBLE_CLICK_PX = 4
+
+
+class _Clicks(NamedTuple):
+    """What the click count of the next press is made from."""
+
+    first: Optional[tuple] = None     # (button, at, x, y) a double click can pair with
+    pressed: Optional[float] = None   # time of the last press
+    released: Optional[tuple] = None  # (button, x, y) of the last release
+    count: int = 0
+
+
+def _near(released, x, y) -> bool:
+    return (released is not None and abs(released[1] - x) < _DOUBLE_CLICK_PX
+            and abs(released[2] - y) < _DOUBLE_CLICK_PX)
+
+
+def _pressed(clicks: _Clicks, button: int, at: float, x, y) -> _Clicks:
+    """The state after a press; `count` is what a page reads in `detail`.
+
+    The count of Windows, from StealthClickCount.h of the engine (Firefox
+    `nsWindow::DispatchMouseEvent` over the double click of win32kfull.sys):
+    the second press of a button within 500 ms of the first and inside the
+    rectangle -2..+1 px around it is 2, and the next pair starts over; any
+    other press counts one up when it comes less than 500 ms after the last
+    press, less than 4 px from the last release, with its button; else it is 1.
+    Four quick clicks read 1, 2, 3, 2.
+    """
+    first, half = clicks.first, _DOUBLE_CLICK_PX // 2
+    double = (first is not None and first[0] == button
+              and (at - first[1]) * 1000 <= _DOUBLE_CLICK_MS
+              and -half <= x - first[2] < half and -half <= y - first[3] < half)
+    if double:
+        count = 2
+    elif (clicks.pressed is not None
+          and (at - clicks.pressed) * 1000 < _DOUBLE_CLICK_MS
+          and _near(clicks.released, x, y) and clicks.released[0] == button):
+        count = clicks.count + 1
+    else:
+        count = 1
+    return clicks._replace(first=None if double else (button, at, x, y),
+                           pressed=at, count=count)
 
 
 class _State:
@@ -28,7 +70,8 @@ class _State:
     def __init__(self) -> None:
         self.keys: list = []        # (value, engine name) held down
         self.buttons: dict = {}     # button -> (pressed at, click count)
-        self.released = None        # (button, at, x, y, count) of the last release
+        self.clicks = _Clicks()
+        self.released_at = None     # time of the last release
 
 
 def _state(actions) -> _State:
@@ -193,15 +236,17 @@ def move_to(actions, x: float, y: float) -> None:
 
 def _move(driver, action) -> None:
     origin, x, y = action["origin"], action["x"], action["y"]
+    actions = driver._current_page().actions
     if origin == "pointer":
-        actions = driver._current_page().actions
         px, py = actions.position
         move_to(actions, px + x, py + y)
     elif origin == "viewport":
-        move_to(driver._current_page().actions, x, y)
+        move_to(actions, x, y)
     else:
-        point = centre(origin, x, y)
-        move_to(driver._current_page().actions, *point)
+        move_to(actions, *centre(origin, x, y))
+    state = _state(actions)
+    if not _near(state.clicks.released, *actions.position):
+        state.clicks = state.clicks._replace(count=0)
 
 
 def _down(actions, button: int) -> None:
@@ -211,19 +256,19 @@ def _down(actions, button: int) -> None:
     state = _state(actions)
     if button in state.buttons:
         return
-    count = 1
-    last = state.released
-    if last is not None and last[0] == button:
-        x, y = actions.position
-        since = (time.monotonic() - last[1]) * 1000
-        if (since <= _DOUBLE_CLICK_MS and abs(x - last[2]) <= _DOUBLE_CLICK_PX
-                and abs(y - last[3]) <= _DOUBLE_CLICK_PX):
-            count = last[4] + 1
+    last = state.clicks.released
+    if last is not None and last[0] == button and _near(last, *actions.position):
+        # A second click of a run: a hand does not press again at once.
+        since = (time.monotonic() - state.released_at) * 1000
+        if since <= _DOUBLE_CLICK_MS:
             gap = actions._click_plan(2)[0][1]
             if gap > since:
                 time.sleep((gap - since) / 1000.0)
+    at = time.monotonic()
+    state.clicks = _pressed(state.clicks, button, at, *actions.position)
+    count = state.clicks.count
     actions.mouse_down(button=button, clicks=count)
-    state.buttons[button] = (time.monotonic(), count)
+    state.buttons[button] = (at, count)
 
 
 def _up(actions, button: int) -> None:
@@ -236,8 +281,8 @@ def _up(actions, button: int) -> None:
     if dwell > held:
         time.sleep((dwell - held) / 1000.0)
     actions.mouse_up(button=button, clicks=count)
-    x, y = actions.position
-    state.released = (button, time.monotonic(), x, y, count)
+    state.clicks = state.clicks._replace(released=(button, *actions.position))
+    state.released_at = time.monotonic()
 
 
 # ── the wheel ───────────────────────────────────────────────────────────────
@@ -300,4 +345,4 @@ def release(driver) -> None:
             pass
     state.buttons.clear()
     _release_keys(actions)
-    state.released = None
+    state.clicks = _Clicks()

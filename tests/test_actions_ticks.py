@@ -80,6 +80,28 @@ def test_a_double_click_counts_one_then_two():
                      ("mousedown", 0, 2), ("mouseup", 0, 2)]
 
 
+def _counts(d):
+    return [e[2] for e in d.log if e[0] == "mousedown"]
+
+
+def test_four_quick_clicks_count_as_on_windows():
+    d = Driver()
+    ActionChains(d).click().click().click().click().perform()
+    assert _counts(d) == [1, 2, 3, 2]
+
+
+def test_a_click_five_px_away_starts_over():
+    d = Driver()
+    ActionChains(d).click().move_by_offset(5, 0).click().perform()
+    assert _counts(d) == [1, 1]
+
+
+def test_a_late_click_starts_over():
+    d = Driver()
+    ActionChains(d).click().pause(0.55).click().perform()
+    assert _counts(d) == [1, 1]
+
+
 def test_send_keys_keeps_the_typing_rhythm():
     d = Driver()
     ActionChains(d).send_keys("foo").perform()

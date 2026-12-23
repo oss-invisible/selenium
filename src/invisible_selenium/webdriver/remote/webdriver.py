@@ -449,6 +449,13 @@ class WebDriver:
         would run to the timeout. Any document after it ends the wait, as
         Marionette's listener follows one.
 
+        ⛔ OURS IS NOT ALWAYS GONE. A navigation the old page had already sent
+        (`window.location` from a script) may commit after our command and
+        before ours starts: the engine's rule calls ours interrupted, and ours
+        then loads all the same. While ours is the frame's current navigation
+        and was not aborted, its own load ends the wait; a later one would
+        never come.
+
         ⛔ AND THE SAME-DOCUMENT COUNT IS READ AFTER A ROUND TRIP TO THE PAGE
         (`_mark_after_a_stop`): a `document.open()` moves it, and read before
         that change has been reported it would end the wait at once."""
@@ -463,9 +470,19 @@ class WebDriver:
                 now = self._mark_after_a_stop(page, page.main_frame_id, left())
                 since = NavigationMark(stopped, now.same_document,
                                        now.interruptions)
+                state = _LOAD_STATE[self._page_load_strategy]
+                frame = page.lifecycle.frame(page.main_frame_id)
+                if (stopped is not None and frame is not None
+                        and frame.navigation == stopped
+                        and stopped not in frame.aborted):
+                    if state is not None:
+                        page.lifecycle.wait_for_state(
+                            page.main_frame_id, state, navigation=stopped,
+                            timeout=left(), began=now.interruptions,
+                            replaced="follow")
+                    return
                 page.lifecycle.wait_for_new_navigation(
-                    page.main_frame_id, since,
-                    _LOAD_STATE[self._page_load_strategy], timeout=left(),
+                    page.main_frame_id, since, state, timeout=left(),
                     replaced="follow")
                 return
             except NavigationError as e:

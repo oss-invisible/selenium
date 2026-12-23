@@ -1,6 +1,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # linux-deps.yml — the Ubuntu packages of a workflow's Linux jobs, read from Ubuntu's archive ONCE per runner image and list, never by the jobs.
-# The same file in the series and in the wrapper.
+# The series' and the wrapper's file, with one difference: the wrapper commit whose Playwright pin is read is written here and is not an input.
+# This repository runs the workflow on a workflow_dispatch, and a ref the caller of a run can set would fill a cache of the default branch with
+# what it names (code scanning: cache poisoning).
 #
 # Republish 45297517213: wrapper.e2e.fakeweb-linux-x86_64 was cancelled at its 25 minutes with every step green, because `playwright install-deps
 # firefox` fetched 48.8 MB from the archive's mirror at 102 kB/s ("Fetched 48.8 MB in 7min 59s"). The speed of a mirror is a third party's.
@@ -36,10 +38,10 @@ on:
         description: packages installed without their recommends
         type: string
         default: ''
-      playwright_wrapper_ref:
-        description: the oss-invisible/playwright ref whose scripts/playwright_pin.txt names the Playwright of `install-deps firefox`; empty for none
-        type: string
-        default: ''
+      playwright_firefox:
+        description: also the packages of `playwright install-deps firefox`, for the Playwright of the wrapper's pin
+        type: boolean
+        default: false
     outputs:
       artifact:
         description: the artifact that holds the repository
@@ -56,17 +58,17 @@ jobs:
       artifact: linux-deps-${{ inputs.name }}
     steps:
       - name: Checkout wrapper (its Playwright pin)
-        if: inputs.playwright_wrapper_ref != ''
+        if: inputs.playwright_firefox
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: oss-invisible/playwright
-          ref: ${{ inputs.playwright_wrapper_ref }}
+          ref: 9d0eeab9341aefdf8423bbb09b250aed408c11f0
           path: linux-deps-pin
           fetch-depth: 1
           sparse-checkout: scripts/playwright_pin.txt
           sparse-checkout-cone-mode: false
       - name: Set up Python
-        if: inputs.playwright_wrapper_ref != ''
+        if: inputs.playwright_firefox
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: '3.11' }
       - name: The list and its entry (the runner image and the sha of the list)
@@ -75,12 +77,12 @@ jobs:
         env:
           PACKAGES: ${{ inputs.packages }}
           NO_REC: ${{ inputs.packages_no_recommends }}
-          PW_REF: ${{ inputs.playwright_wrapper_ref }}
+          PW: ${{ inputs.playwright_firefox }}
         run: |
           set -euo pipefail
           : "${ImageOS:?no ImageOS: not a GitHub runner image}" "${ImageVersion:?no ImageVersion: not a GitHub runner image}"
           PIN=""
-          if [ -n "$PW_REF" ]; then PIN="$(tr -d '[:space:]' < linux-deps-pin/scripts/playwright_pin.txt)"; [ -n "$PIN" ] || { echo "ERROR: empty scripts/playwright_pin.txt at $PW_REF"; exit 1; }; fi
+          if [ "$PW" = true ]; then PIN="$(tr -d '[:space:]' < linux-deps-pin/scripts/playwright_pin.txt)"; [ -n "$PIN" ] || { echo "ERROR: empty scripts/playwright_pin.txt of the wrapper"; exit 1; }; fi
           mkdir -p "$RUNNER_TEMP/linux-deps-spec"
           printf 'form: repository of the closure\nrecommends: %s\nno-recommends: %s\nplaywright-roots-firefox: %s\n' "$PACKAGES" "$NO_REC" "$PIN" > "$RUNNER_TEMP/linux-deps-spec/spec.txt"
           cat "$RUNNER_TEMP/linux-deps-spec/spec.txt"

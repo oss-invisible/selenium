@@ -52,7 +52,7 @@ jobs:
     with:
       name: official
       packages: xvfb
-      playwright_wrapper_ref: 9d0eeab9341aefdf8423bbb09b250aed408c11f0
+      playwright_firefox: true
 
   part:
     name: ${{ matrix.side }} ${{ matrix.system }} part ${{ matrix.part }}

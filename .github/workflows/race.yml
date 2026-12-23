@@ -26,7 +26,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/ours"
           bin="$RUNNER_TEMP/ours/bin"; [ "$RUNNER_OS" = Windows ] && bin="$RUNNER_TEMP/ours/Scripts"
           echo "OURS=$bin/python" >> "$GITHUB_ENV"
-          "$bin/python" -m pip install -q invisible-selenium==77.12.0 invisible-playwright
+          "$bin/python" -m pip install -q invisible-selenium==77.12.0 invisible-playwright playwright==1.61.0
           "$bin/python" -m invisible_playwright fetch
           if [ "$RUNNER_OS" = Linux ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

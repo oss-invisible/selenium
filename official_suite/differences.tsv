@@ -60,14 +60,8 @@ test.selenium.webdriver.common.bidi.browser_tests::test_browser_initialized[fire
 test.selenium.webdriver.common.bidi.browser_tests::test_browser_initialized[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context[firefox]	windows	F203-bidi
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_accept_insecure_certs[firefox]	linux	F203-bidi
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_accept_insecure_certs[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_direct_proxy[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_direct_proxy[firefox]	windows	F203-bidi
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_manual_proxy_all_params[firefox]	linux	F203-bidi
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_manual_proxy_all_params[firefox]	windows	F203-bidi
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_proxy_and_accept_insecure_certs[firefox]	linux	F203-bidi
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_proxy_and_accept_insecure_certs[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_unhandled_prompt_behavior[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_unhandled_prompt_behavior[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browser_tests::test_get_client_windows[firefox]	linux	F203-bidi
@@ -110,8 +104,6 @@ test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handl
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_load[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_committed[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_committed[firefox]	windows	F203-bidi
-test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_failed[firefox]	linux	F203-bidi
-test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_failed[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_started[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_started[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_user_prompt_closed[firefox]	linux	F203-bidi
@@ -398,8 +390,6 @@ test.selenium.webdriver.common.bidi.network_tests::test_change_response_body[fir
 test.selenium.webdriver.common.bidi.network_tests::test_change_response_body[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.network_tests::test_change_response_headers[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.network_tests::test_change_response_headers[firefox]	windows	F203-bidi
-test.selenium.webdriver.common.bidi.network_tests::test_clear_authentication_handlers_removes_all_intercepts[firefox]	linux	F203-bidi
-test.selenium.webdriver.common.bidi.network_tests::test_clear_authentication_handlers_removes_all_intercepts[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.network_tests::test_clear_request_handlers[firefox]	linux	F203-bidi
 test.selenium.webdriver.common.bidi.network_tests::test_clear_request_handlers[firefox]	windows	F203-bidi
 test.selenium.webdriver.common.bidi.network_tests::test_continue_request[firefox]	linux	F203-bidi
@@ -816,6 +806,8 @@ test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_active_element_with_modifier_with_keyboard[firefox]	windows	F203-actions
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_element_with_keyboard[firefox]	linux	F203-actions
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_element_with_keyboard[firefox]	windows	F203-actions
+test.selenium.webdriver.common.lab_tests::test_accept_insecure_certs_reaches_a_self_signed_server	linux	F203-behaviour
+test.selenium.webdriver.common.lab_tests::test_accept_insecure_certs_reaches_a_self_signed_server	windows	F203-behaviour
 test.selenium.webdriver.common.position_and_size_tests::test_should_get_coordinates_of_an_invisible_element[firefox]	linux	F203-behaviour
 test.selenium.webdriver.common.position_and_size_tests::test_should_get_coordinates_of_an_invisible_element[firefox]	windows	F203-behaviour
 test.selenium.webdriver.common.print_pdf_tests::test_pdf_with_2_pages[firefox]	linux	F203-print

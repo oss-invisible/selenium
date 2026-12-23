@@ -72,3 +72,4 @@ test/selenium/webdriver/support/event_firing_webdriver_tests.py	12
 test/selenium/webdriver/support/expected_conditions_tests.py	14
 test/selenium/webdriver/support/relative_by_tests.py	12
 test/selenium/webdriver/common/hand_proof_tests.py	20
+test/selenium/webdriver/common/lab_tests.py	20

@@ -85,10 +85,7 @@ test.selenium.webdriver.common.api_request_context_tests::test_storage_state_exp
 test.selenium.webdriver.common.api_request_context_tests::test_storage_state_to_file[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browser_tests::test_browser_initialized[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context[firefox]	passed	passed
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_accept_insecure_certs[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_direct_proxy[firefox]	passed	passed
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_manual_proxy_all_params[firefox]	passed	passed
-test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_proxy_and_accept_insecure_certs[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browser_tests::test_create_user_context_with_unhandled_prompt_behavior[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browser_tests::test_get_client_windows[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browser_tests::test_get_user_contexts[firefox]	passed	passed
@@ -110,7 +107,6 @@ test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handl
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_history_updated[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_load[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_committed[firefox]	passed	passed
-test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_failed[firefox]	skipped	skipped
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_navigation_started[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_user_prompt_closed[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.browsing_context_tests::test_add_event_handler_user_prompt_opened[firefox]	passed	passed
@@ -262,7 +258,6 @@ test.selenium.webdriver.common.bidi.network_tests::test_change_request_headers[f
 test.selenium.webdriver.common.bidi.network_tests::test_change_request_url[firefox]	skipped	skipped
 test.selenium.webdriver.common.bidi.network_tests::test_change_response_body[firefox]	skipped	skipped
 test.selenium.webdriver.common.bidi.network_tests::test_change_response_headers[firefox]	passed	passed
-test.selenium.webdriver.common.bidi.network_tests::test_clear_authentication_handlers_removes_all_intercepts[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.network_tests::test_clear_request_handlers[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.network_tests::test_continue_request[firefox]	passed	passed
 test.selenium.webdriver.common.bidi.network_tests::test_continue_with_auth[firefox]	passed	passed
@@ -777,8 +772,8 @@ test.selenium.webdriver.common.frame_switching_tests::test_should_throw_frame_no
 test.selenium.webdriver.common.frame_switching_tests::test_switching_to_parent_frame_from_default_context_is_no_op[firefox]	passed	passed
 test.selenium.webdriver.common.hand_proof_tests::test_no_click_is_lost_all_visible[firefox]	passed	passed
 test.selenium.webdriver.common.hand_proof_tests::test_no_click_is_lost_not_all_visible[firefox]	passed	passed
-test.selenium.webdriver.common.hand_proof_tests::test_stock_with_our_pause_all_visible[firefox]	passed	passed
-test.selenium.webdriver.common.hand_proof_tests::test_stock_with_our_pause_not_all_visible[firefox]	passed	passed
+test.selenium.webdriver.common.hand_proof_tests::test_stock_with_longer_pause_all_visible[firefox]	passed	passed
+test.selenium.webdriver.common.hand_proof_tests::test_stock_with_longer_pause_not_all_visible[firefox]	passed	passed
 test.selenium.webdriver.common.implicit_waits_tests::test_should_implicitly_wait_for_asingle_element[firefox]	passed	passed
 test.selenium.webdriver.common.implicit_waits_tests::test_should_implicitly_wait_until_at_least_one_element_is_found_when_searching_for_many[firefox]	passed	passed
 test.selenium.webdriver.common.implicit_waits_tests::test_should_return_after_first_attempt_to_find_many_after_disabling_implicit_waits[firefox]	passed	passed
@@ -825,6 +820,7 @@ test.selenium.webdriver.common.interactions_with_device_tests::test_move_and_cli
 test.selenium.webdriver.common.interactions_with_device_tests::test_selecting_multiple_items_with_devices[firefox]	skipped	skipped
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_active_element_with_modifier_with_keyboard[firefox]	passed	passed
 test.selenium.webdriver.common.interactions_with_device_tests::test_sending_keys_to_element_with_keyboard[firefox]	passed	passed
+test.selenium.webdriver.common.lab_tests::test_accept_insecure_certs_reaches_a_self_signed_server	passed	passed
 test.selenium.webdriver.common.opacity_tests::test_should_be_able_to_click_on_elements_with_opacity_zero[firefox]	passed	passed
 test.selenium.webdriver.common.opacity_tests::test_should_be_able_to_select_options_from_an_invisible_select[firefox]	passed	passed
 test.selenium.webdriver.common.page_load_timeout_tests::test_click_should_timeout[firefox]	passed	passed

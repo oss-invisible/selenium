@@ -1,4 +1,5 @@
-"""`-p plugin_log`: one line per test in OFFICIAL_LOG as it starts and as it ends, and no test that OFFICIAL_SKIP names.
+"""`-p plugin_log`: one line per test in OFFICIAL_LOG as it starts and as it ends, and no test that OFFICIAL_SKIP or
+OFFICIAL_OUTSIDE names.
 
 A junit report is written only when the session ends, so a process killed in a test (pytest-timeout does it on Windows) loses every test
 of the file. The log keeps what ran, and run.py starts the file again for the tests that did not run.
@@ -16,15 +17,16 @@ def _write(record):
 
 
 def pytest_collection_modifyitems(session, config, items):
-    skip = os.environ.get("OFFICIAL_SKIP")
-    if not skip or not os.path.exists(skip):
-        return
-    with open(skip, encoding="utf-8") as handle:
-        done = set(json.load(handle))
-    dropped = [item for item in items if item.nodeid in done]
+    done, skip = set(), os.environ.get("OFFICIAL_SKIP")
+    if skip and os.path.exists(skip):
+        with open(skip, encoding="utf-8") as handle:
+            done = set(json.load(handle))
+    outside = set(json.loads(os.environ.get("OFFICIAL_OUTSIDE", "[]")))
+    dropped = [item for item in items
+               if item.nodeid in done or ".".join(item.nodeid.split("[")[0].split("::")[1:]) in outside]
     if dropped:
         config.hook.pytest_deselected(items=dropped)
-        items[:] = [item for item in items if item.nodeid not in done]
+        items[:] = [item for item in items if item not in dropped]
 
 
 def pytest_collectreport(report):

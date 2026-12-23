@@ -23,7 +23,7 @@ from hand import HAND
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = ("linux", "windows")
-LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "rules.py", "stock.tsv")
+LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "proofs/lab_tests.py", "rules.py", "stock.tsv")
 
 
 def table(text: str):
@@ -58,6 +58,14 @@ def read_reports(root) -> tuple:
         results.setdefault((side, system), {}).update({test: tuple(value) for test, value in data["tests"].items()})
         broken += [f"{folder.name}: {name}: {why}" for name, why in sorted(data["broken"].items())]
     return results, broken
+
+
+def read_outside(root) -> dict:
+    """{test: hosts} of the tests that ran on neither side (rules.py, the laboratory)."""
+    found = {}
+    for report in sorted(pathlib.Path(root).glob("r-*/part.json")):
+        found.update(json.loads(report.read_text(encoding="utf-8")).get("outside", {}))
+    return found
 
 
 def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND) -> list:
@@ -171,6 +179,10 @@ def main(argv) -> int:
     groups = {row["group"]: row for row in table((HERE / "groups.tsv").read_text(encoding="utf-8"))}
     results, broken = read_reports(reports)
     reds = judge(stock, differences, groups, results, broken, fresh, release)
+    outside = read_outside(reports)
+    print(f"{len(outside)} tests run on neither side, they name a host outside the laboratory:")
+    for test, hosts in sorted(outside.items()):
+        print(f"  {test}: {', '.join(hosts)}")
     if "--base" in flags:
         base = flags[flags.index("--base") + 1]
         if at(base, "official_suite/SHA") == (HERE / "SHA").read_text(encoding="utf-8"):

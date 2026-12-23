@@ -22,8 +22,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 FILE_LIMIT_S = 600
 STOCK_VERSION = "4.51.0"
 TESTS = "test/selenium/webdriver"
-#: our proofs of hand.py, copied beside the tests of the suite to use its fixtures and pages
-PROOFS = ("proofs/hand_proof_tests.py", TESTS + "/common/hand_proof_tests.py")
+#: our own tests, copied beside the tests of the suite to use its fixtures and pages: the proofs of hand.py, and what stands in
+#: for a property that only a test on a real site covers
+PROOFS = {"proofs/hand_proof_tests.py": TESTS + "/common/hand_proof_tests.py",
+          "proofs/lab_tests.py": TESTS + "/common/lab_tests.py"}
 OTHER_BROWSERS = ("chrome", "edge", "ie", "safari")
 #: what the build of the suite passes to the files under these directories
 BIDI = ("test/selenium/webdriver/common/bidi/",)
@@ -146,7 +148,8 @@ def main() -> int:
     elif importlib.metadata.version("selenium") != STOCK_VERSION:
         print(f"the stock side needs selenium {STOCK_VERSION}, found " + importlib.metadata.version("selenium"))
         return 1
-    shutil.copyfile(HERE / PROOFS[0], suite / PROOFS[1])
+    for ours, there in PROOFS.items():
+        shutil.copyfile(HERE / ours, suite / there)
     names = split(test_files(suite), args.parts, durations())[args.part]
     if not names:
         print("no test file in this part: the suite was not checked out")
@@ -154,19 +157,23 @@ def main() -> int:
     system = "windows" if os.name == "nt" else "linux"
     stock = judge.read_stock((HERE / "stock.tsv").read_text(encoding="utf-8"))
     expected = [test for where, test in stock if where == system]
-    tests, broken = {}, {}
+    tests, broken, outside = {}, {}, {}
     for name in names:
+        named = rules.outside_tests((suite / name).read_text(encoding="utf-8"))
+        for test, hosts in named.items():
+            *classes, function = test.split(".")
+            outside[".".join([name[:-3].replace("/", ".")] + classes) + "::" + function] = hosts
         command = [sys.executable, "-m", "pytest", name, "--timeout", "90", "-p", "no:rerunfailures", *extra, *argv[cut + 1:]]
         if name.startswith(BIDI):
             command.append("--bidi")
         print("::group::" + name, flush=True)
-        results, why = run_file(name, command, suite, env, out, expected)
+        results, why = run_file(name, command, suite, dict(env, OFFICIAL_OUTSIDE=json.dumps(list(named))), out, expected)
         print("::endgroup::", flush=True)
         tests.update(results)
         if why:
             broken[name] = why
             print(f"{name}: {why}", flush=True)
-    (out / "part.json").write_text(json.dumps({"tests": tests, "broken": broken}), encoding="utf-8")
+    (out / "part.json").write_text(json.dumps({"tests": tests, "broken": broken, "outside": outside}), encoding="utf-8")
     # Red tests are not red here: the verdict is judge.py's, over every part.
     return 1 if broken else 0
 

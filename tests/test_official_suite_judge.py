@@ -173,3 +173,36 @@ def test_the_proofs_of_the_class_are_tests_of_the_file_and_of_stock():
         assert len(proofs) == 2 and ("linux", test) in stock
         for proof in proofs:
             assert f"def {proof.split('::')[1].split('[')[0]}(" in text and stock[("linux", proof)] == "passed"
+
+
+def test_a_test_that_names_a_host_outside_the_laboratory_is_found():
+    source = '''
+PAC = "http://pac.url:1"
+def test_a(driver):
+    driver.get("https://self-signed.badssl.com/")
+    driver.network.add(["https://example.com/**"])
+def test_b(port):
+    """http://docs.example.org is not read."""
+    get(f"http://localhost:{port}/"), get("http://127.0.0.1:1/"), get("http://[::1]/"), get("data:text/html,x")
+    get(PAC)
+class TestC:
+    def test_d(self):
+        url = "ws://other.test/x"
+def helper():
+    get("http://example.org/")
+'''
+    assert rules.outside_tests(source) == {"test_a": ["example.com", "self-signed.badssl.com"], "TestC.test_d": ["other.test"]}
+
+
+def test_a_test_outside_the_laboratory_runs_on_neither_side(tmp_path):
+    (tmp_path / "test_x.py").write_text("def test_in(): pass\ndef test_out():\n    'http://a.test'\n    x = 'http://real.example.org/'\n")
+    env = dict(os.environ, PYTHONPATH=str(judge.HERE))
+    command = [sys.executable, "-m", "pytest", "test_x.py", "-p", "plugin_log", "-p", "no:cacheprovider", "-c", os.devnull,
+               "--rootdir", "."]
+    env["OFFICIAL_OUTSIDE"] = '["test_out"]'
+    results, why = run.run_file("test_x.py", command, tmp_path, env, tmp_path)
+    assert why is None and [name.split("::")[1] for name in results] == ["test_in"]
+
+
+def test_our_own_tests_are_copied_and_listed():
+    assert all((judge.HERE / name).is_file() and f"proofs/{Path(name).name}" in judge.LISTS for name in run.PROOFS)

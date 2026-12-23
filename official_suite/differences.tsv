@@ -834,14 +834,6 @@ test.selenium.webdriver.common.proxy_tests::test_can_init_pacproxy	linux	F203-op
 test.selenium.webdriver.common.proxy_tests::test_can_init_pacproxy	windows	F203-options
 test.selenium.webdriver.common.proxy_tests::test_can_not_change_initialized_proxy_type	linux	F203-options
 test.selenium.webdriver.common.proxy_tests::test_can_not_change_initialized_proxy_type	windows	F203-options
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_allow_inherited_styles_to_be_used[firefox]	linux	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_allow_inherited_styles_to_be_used[firefox]	windows	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_be_able_to_determine_the_rect_of_an_element[firefox]	linux	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_be_able_to_determine_the_rect_of_an_element[firefox]	windows	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_correctly_identify_that_an_element_has_width[firefox]	linux	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_correctly_identify_that_an_element_has_width[firefox]	windows	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_pick_up_style_of_an_element[firefox]	linux	F203-color
-test.selenium.webdriver.common.rendered_webelement_tests::test_should_pick_up_style_of_an_element[firefox]	windows	F203-color
 test.selenium.webdriver.common.script_pinning_tests::test_calling_unpinned_script_causes_error[firefox]	linux	F203-pin
 test.selenium.webdriver.common.script_pinning_tests::test_calling_unpinned_script_causes_error[firefox]	windows	F203-pin
 test.selenium.webdriver.common.script_pinning_tests::test_should_allow_pinned_scripts_to_take_arguments[firefox]	linux	F203-pin

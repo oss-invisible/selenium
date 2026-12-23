@@ -10,6 +10,7 @@
   pointer still travels along a drawn path and keys keep their typing rhythm.
   Touch and pen pointers, and pen properties on a mouse, are refused by name:
   the browser declares a mouse.
+- `selenium.webdriver.support.color`: `Color` and `Colors`.
 
 ### Fixed
 - `Options.accept_insecure_certs = True` now reaches the browser: a server with

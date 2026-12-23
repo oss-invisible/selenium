@@ -18,7 +18,7 @@ import re
 import subprocess
 import sys
 
-from hand import HAND, STOCK_RACE
+from hand import HAND, STOCK_ERROR_RACE, STOCK_RACE
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -68,7 +68,8 @@ def read_outside(root) -> dict:
     return found
 
 
-def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND, races=STOCK_RACE) -> list:
+def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND, races=STOCK_RACE,
+          error_races=STOCK_ERROR_RACE) -> list:
     reds = [f"broken: {line}" for line in broken]
     for key, group in sorted(differences.items()):
         if group not in groups:
@@ -86,7 +87,7 @@ def judge(stock, differences, groups, results, broken, fresh_stock=False, releas
                 reds.append(f"{system} {test}: did not run on this package")
                 continue
             outcome, message = ours[test]
-            if test in races.values():
+            if test in races.values() or test in {proof for proof, _ in error_races.values()}:
                 continue
             if test in hand:
                 if outcome not in ("passed", "failed"):
@@ -115,7 +116,14 @@ def judge(stock, differences, groups, results, broken, fresh_stock=False, releas
                     proof = races[test]
                     if (stock.get((system, proof)), fresh.get(proof, ("missing",))[0]) != ("passed", "passed"):
                         reds.append(f"{system} {test}: its proof {proof} has to pass on stock")
-                elif was != now:
+                    continue
+                if test in error_races:
+                    proof, error = error_races[test]
+                    if (stock.get((system, proof)), fresh.get(proof, ("missing",))[0]) != ("passed", "passed"):
+                        reds.append(f"{system} {test}: its proof {proof} has to pass on stock")
+                    if now == "failed" and re.search(error, fresh[test][1]):
+                        continue
+                if was != now:
                     reds.append(f"{system} {test}: stock.tsv says {was}, stock gave {now}")
     return reds
 
@@ -133,7 +141,8 @@ def proposed(out: pathlib.Path, stock, differences, results, fresh_stock) -> Non
     now = {}
     for (system, test), expected in stock.items():
         value = results.get(("ours", system), {}).get(test)
-        if value is not None and value[0] != expected and test not in HAND and test not in STOCK_RACE.values():
+        if (value is not None and value[0] != expected and test not in HAND and test not in STOCK_RACE.values()
+                    and test not in {proof for proof, _ in STOCK_ERROR_RACE.values()}):
             now[(system, test)] = differences.get((system, test), "F203z")
     out.mkdir(parents=True, exist_ok=True)
     head = (HERE / "stock.tsv").read_text(encoding="utf-8").splitlines()[0]

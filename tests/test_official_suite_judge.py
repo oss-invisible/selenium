@@ -231,3 +231,31 @@ def test_the_races_and_their_proofs_are_in_stock():
     for test, proof in judge.STOCK_RACE.items():
         assert ("linux", test) in stock and stock[("linux", proof)] == "passed"
         assert f"def {proof.split('::')[1].split('[')[0]}(" in text
+
+
+@pytest.mark.parametrize("message, red", [("WebDriverException('no such request: gone')", False), ("boom", True)])
+def test_a_race_excused_for_one_error_is_red_for_any_other(message, red):
+    stock = {(system, test): "passed" for system in ("linux", "windows") for test in ("m::t", "p::cached")}
+    results = {(side, system): {"m::t": ("passed", ""), "p::cached": ("passed", "")}
+               for side in ("ours", "stock") for system in ("linux", "windows")}
+    for system in ("linux", "windows"):
+        results[("stock", system)] = {"m::t": ("failed", message), "p::cached": ("passed", "")}
+    errors = {"m::t": ("p::cached", "no such request")}
+
+    def judged():
+        return judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={}, races={}, error_races=errors)
+
+    assert bool(judged()) is red
+    results[("ours", "linux")]["m::t"] = ("failed", "WebDriverException('no such request: gone')")
+    assert any("not listed" in line for line in judged())
+    results[("ours", "linux")]["m::t"] = ("passed", "")
+    results[("stock", "linux")]["p::cached"] = ("failed", "")
+    assert any("has to pass on stock" in line for line in judged())
+
+
+def test_the_error_races_and_their_proofs_are_in_stock():
+    stock = judge.read_stock((judge.HERE / "stock.tsv").read_text(encoding="utf-8"))
+    text = (judge.HERE / "proofs" / "race_proof_tests.py").read_text(encoding="utf-8")
+    for test, (proof, _) in judge.STOCK_ERROR_RACE.items():
+        assert stock[("linux", test)] == stock[("linux", proof)] == stock[("windows", proof)] == "passed"
+        assert f"def {proof.split('::')[1].split('[')[0]}(" in text

@@ -31,3 +31,15 @@ STOCK_RACE = {
     _WINDOW + "test_clicking_on_abutton_that_closes_an_open_window_does_not_cause_the_browser_to_hang[firefox]": _LATE,
     _WINDOW + "test_can_call_get_window_handles_after_closing_awindow[firefox]": _LATE,
 }
+
+#: Races of the stock client that are excused for one error only: the fresh outcome of stock may differ from stock.tsv when its message
+#: holds that error, and for no other. The proof named here (proofs/race_proof_tests.py) has to pass on stock in the same round, and
+#: this package is compared as on any test.
+#: test_continue_request: Firefox does not intercept a resource it takes from its cache (button.png of formPage.html), the event says
+#: isBlocked false, the callback continues it all the same and the browser answers "no such request", on a thread that the assertion
+#: of the test may or may not see.
+STOCK_ERROR_RACE = {
+    "test.selenium.webdriver.common.bidi.network_tests::test_continue_request[firefox]": (
+        "test.selenium.webdriver.common.race_proof_tests::test_a_cached_resource_is_not_blocked_and_cannot_be_continued[firefox]",
+        "no such request"),
+}

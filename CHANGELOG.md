@@ -29,6 +29,10 @@
   sees no script of it.
 
 ### Fixed
+- A frame, document or window that goes while a command is reading it is
+  reported with Selenium's exceptions (`NoSuchWindowException`,
+  `StaleElementReferenceException`), never with an error of the engine, and
+  releasing what the command held no longer replaces its outcome.
 - The script timeout of `execute_async_script` is counted in the page, as on
   the stock client: a callback after it raises `TimeoutException`.
 
@@ -49,6 +53,13 @@
   `ElementClickInterceptedException` where Selenium submits.
 - A click that navigates now honours the page load timeout from the moment
   the button goes down, as Selenium with geckodriver does.
+- On Windows a launch no longer makes a job object of its own and no longer
+  scans every process of the machine for the engine: the core already starts the
+  engine inside a job, and that job ends its processes when the client dies.
+  Before, every closed launch left one job handle open in the client. The call
+  that was removed took a median of 1.26 s on a Windows runner; the launch as a
+  whole measured the same with and without it (10 launches each, median 3.71 s
+  and 3.75 s).
 
 ## [77.12.0] - 2026-12-22
 

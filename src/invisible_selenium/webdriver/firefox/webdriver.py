@@ -27,11 +27,12 @@ from invisible_core import SessionLocale, persona_cookies, prepare_session_geo
 from invisible_core._fpforge import Profile, generate_profile
 from invisible_core.persona_file import pin_of_profile
 
-from ... import _session
+from ... import _bridge, _session
 from ..._engine import assert_wire_version, resolve_executable
 from ..._humanize import ENGINE_BINARY, resolve_cursor_engine
 from invisible_core.juggler.instance import launch as launch_engine
-from ..._reaper import SessionToken, guard_for
+from invisible_core.process import reap_session
+from ..._reaper import SessionToken
 from ...common import exceptions as exc
 from ..remote.webdriver import WebDriver as RemoteWebDriver
 from .options import Options
@@ -179,7 +180,6 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         self._profile: Profile = generate_profile(self.seed, pin=self._pin)
         self._virtual_display: Any = None
         self._session_token = SessionToken()
-        self._lifetime_guard = guard_for()
         #: The exit the launch measured (the core's `Exit`) and the position
         #: declared from it.
         self._exit: Any = None
@@ -239,7 +239,6 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         # Free post-launch wire check: the version comes from the engine
         # itself, so a hand-edited application.ini cannot pass it.
         assert_wire_version(browser)
-        self._bind_process_tree()
 
         context_options = self._default_context_options()
         if self._profile_dir is not None:
@@ -301,6 +300,7 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         raise exc.UnknownMethodException(
             "uninstall_addon is not supported: the browser takes no add-on from the client")
 
+    @_bridge.translating()
     def get_full_page_screenshot_as_base64(self) -> str:
         """A screenshot of the whole top-level document, as a base64 PNG.
 
@@ -399,7 +399,7 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
             self._virtual_display = None
         if self._session_token:
             try:
-                self._lifetime_guard.reap(self._session_token)
+                reap_session(self._session_token)
             except Exception:
                 pass
             self._session_token = SessionToken()

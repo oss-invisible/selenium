@@ -16,12 +16,13 @@ side, never by running a serializer the page can observe.
 """
 from __future__ import annotations
 
+import contextlib
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from invisible_core.juggler.connection import ProtocolError, TargetClosedError
 from invisible_core.juggler.injected import (
-    UTILITY_WORLD, ContextDestroyed, EvaluationError)
+    UTILITY_WORLD, ContextDestroyed, EvaluationError, FrameDetached)
 from .common import exceptions as exc
 
 # ── locators ────────────────────────────────────────────────────────────────
@@ -254,6 +255,10 @@ def translate(error: BaseException) -> BaseException:
     if isinstance(error, TargetClosedError):
         return exc.NoSuchWindowException(
             "Browsing context has been discarded: %s" % text)
+    if isinstance(error, FrameDetached):
+        # Marionette's `assert.open` on the current browsing context.
+        return exc.NoSuchWindowException(
+            "Browsing context has been discarded: %s" % text)
     if isinstance(error, ContextDestroyed) or \
             any(mark in text for mark in _STALE_MARKS):
         return exc.StaleElementReferenceException(
@@ -277,6 +282,31 @@ def translate(error: BaseException) -> BaseException:
     return exc.WebDriverException("%s: %s" % (type(error).__name__, text))
 
 
+@contextlib.contextmanager
+def translating():
+    """The one boundary for an engine call that nothing else translates: a
+    failure of the engine leaves it as Selenium's exception. A context manager
+    or a decorator. `Interrupted` is not a failure and passes, as Selenium's
+    exceptions and Python's own do."""
+    try:
+        yield
+    except (ProtocolError, TargetClosedError, ContextDestroyed, FrameDetached,
+            EvaluationError, TimeoutError) as e:
+        raise translate(e) from None
+
+
+def release_all(page, frame_id: str, oids: List[str]) -> None:
+    """Gives back objects a command no longer needs. A frame or a document
+    that went took them with it, and must not replace the command's own
+    outcome."""
+    if not oids:
+        return
+    with contextlib.suppress(FrameDetached, TargetClosedError, ContextDestroyed):
+        ctx = page.injected.context_id(frame_id)
+        for oid in oids:
+            page.injected.release(ctx, oid)
+
+
 # ── script values ───────────────────────────────────────────────────────────
 #: How deep a returned object is walked before it is called cyclic. A real
 #: cycle never ends; nothing a script means to return is this deep.
@@ -295,7 +325,9 @@ class Marshal:
         self.page = page
         self.frame_id = frame_id
         self.inj = page.injected
-        self.ctx = self.inj.caller_context(frame_id)
+        # The frame can leave between `_frame_id()`'s check and here.
+        with translating():
+            self.ctx = self.inj.caller_context(frame_id)
         self._owned: List[str] = []
 
     # arguments ────────────────────────────────────────────────────────────

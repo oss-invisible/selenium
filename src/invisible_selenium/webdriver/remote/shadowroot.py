@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import List
 
-from ..._bridge import UTILITY_WORLD
+from ..._bridge import UTILITY_WORLD, translating
 from ...common import exceptions as exc
 from ...webdriver.common.by import By
 
@@ -26,6 +26,7 @@ class ShadowRoot:
             type(self).__module__, type(self).__name__,
             self.session.session_id, self._id)
 
+    @translating()
     def __eq__(self, other) -> bool:
         """Same node, not same reference, as `WebElement.__eq__`."""
         if not isinstance(other, ShadowRoot):

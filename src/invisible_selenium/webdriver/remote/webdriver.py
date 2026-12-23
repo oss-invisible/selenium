@@ -283,6 +283,7 @@ class WebDriver:
         except Exception:
             pass
 
+    @_bridge.translating()
     def _window_named(self, name: str, targets: List[str]) -> str:
         """The window whose `window.name` is `name`: what the Selenium client
         looks for when no handle matches (`switch_to.py` `_w3c_window`),
@@ -588,6 +589,7 @@ class WebDriver:
         except Interrupted:
             return  # a dialog opened: the wait ends, the dialog stays open
 
+    @_bridge.translating()
     def _history(self, command: str) -> None:
         """Back, forward, reload - and wait for the document to change, then
         for the state of the page load strategy (none: for nothing more).
@@ -754,8 +756,7 @@ class WebDriver:
         if not elements:
             raise exc.NoSuchElementException(
                 "Unable to locate element: %s" % value)
-        for extra in found[1:]:
-            page.injected.release(page.injected.context_id(frame_id), extra)
+        _bridge.release_all(page, frame_id, found[1:])
         return elements[0]
 
     def _find_relative(self, locator: RelativeBy) -> List[WebElement]:
@@ -792,10 +793,7 @@ class WebDriver:
         finally:
             dropped = [o for i, o in enumerate(found) if i not in set(kept)]
             dropped += [a._oid for a in mine]
-            if dropped:
-                ctx = page.injected.context_id(frame_id)
-                for oid in dropped:
-                    page.injected.release(ctx, oid)
+            _bridge.release_all(page, frame_id, dropped)
         return [self._web_element_cls(self, page, frame_id, found[i]) for i in kept]
 
     def find_element(self, by=By.ID, value: Optional[str] = None) -> WebElement:
@@ -816,6 +814,7 @@ class WebDriver:
         page = self._current_page()
         return self._find(page, self._frame_id(), None, by, value, single=False)
 
+    @_bridge.translating()
     def _active_element(self) -> WebElement:
         self._check_alert()
         page = self._current_page()
@@ -1119,6 +1118,7 @@ class WebDriver:
             raise exc.ScreenshotException(str(e)) from None
         return result.get("data") or ""
 
+    @_bridge.translating()
     def get_screenshot_as_base64(self) -> str:
         """A screenshot of the current viewport, as a base64 PNG.
 
@@ -1154,6 +1154,7 @@ class WebDriver:
         return self.get_screenshot_as_file(filename)
 
     # ── the window ──────────────────────────────────────────────────────────
+    @_bridge.translating()
     def get_window_rect(self) -> dict:
         """The window's position and outer size."""
         self._check_alert()
@@ -1171,6 +1172,7 @@ class WebDriver:
         r = self.get_window_rect()
         return {"x": r["x"], "y": r["y"]}
 
+    @_bridge.translating()
     def set_window_size(self, width, height, windowHandle: str = "current") -> None:
         """Resizes the window so its OUTER size is width x height."""
         self._check_alert()
@@ -1200,6 +1202,7 @@ class WebDriver:
     def set_window_position(self, x, y, windowHandle: str = "current") -> dict:
         return self.set_window_rect(x=x, y=y)
 
+    @_bridge.translating()
     def maximize_window(self) -> None:
         """Brings the window back to the size the profile declares, which is
         already a maximized window on the declared screen."""

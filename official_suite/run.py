@@ -26,7 +26,8 @@ TESTS = "test/selenium/webdriver"
 #: for a property that only a test on a real site covers
 PROOFS = {"proofs/hand_proof_tests.py": TESTS + "/common/hand_proof_tests.py",
           "proofs/lab_tests.py": TESTS + "/common/lab_tests.py",
-          "proofs/race_proof_tests.py": TESTS + "/common/race_proof_tests.py"}
+          "proofs/race_proof_tests.py": TESTS + "/common/race_proof_tests.py",
+          "proofs/bidi_race_proof_tests.py": TESTS + "/common/bidi/bidi_race_proof_tests.py"}
 OTHER_BROWSERS = ("chrome", "edge", "ie", "safari")
 #: what the build of the suite passes to the files under these directories
 BIDI = ("test/selenium/webdriver/common/bidi/",)

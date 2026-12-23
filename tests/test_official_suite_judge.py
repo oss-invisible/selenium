@@ -255,7 +255,7 @@ def test_a_race_excused_for_one_error_is_red_for_any_other(message, red):
 
 def test_the_error_races_and_their_proofs_are_in_stock():
     stock = judge.read_stock((judge.HERE / "stock.tsv").read_text(encoding="utf-8"))
-    text = (judge.HERE / "proofs" / "race_proof_tests.py").read_text(encoding="utf-8")
+    text = (judge.HERE / "proofs" / "bidi_race_proof_tests.py").read_text(encoding="utf-8")
     for test, (proof, _) in judge.STOCK_ERROR_RACE.items():
         assert stock[("linux", test)] == stock[("linux", proof)] == stock[("windows", proof)] == "passed"
         assert f"def {proof.split('::')[1].split('[')[0]}(" in text

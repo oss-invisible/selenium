@@ -1,4 +1,4 @@
-"""The proofs of STOCK_RACE and STOCK_ERROR_RACE in hand.py. run.py copies this file beside the tests of the suite, whose fixtures and pages it uses.
+"""The proof of STOCK_RACE in hand.py. run.py copies this file beside the tests of the suite, whose fixtures and pages it uses.
 """
 import http.server
 import threading
@@ -6,8 +6,7 @@ import time
 
 import pytest
 
-from selenium.common.exceptions import NoSuchElementException, WebDriverException
-from selenium.webdriver.common.bidi.browsing_context import ReadinessState
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -49,25 +48,3 @@ def test_a_new_window_is_switched_to_before_its_page_has_loaded(driver, pages, l
         WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.ID, "close")))
         driver.close()
         driver.switch_to.window(current)
-
-
-def test_a_cached_resource_is_not_blocked_and_cannot_be_continued(driver, pages):
-    url = pages.url("formPage.html")
-    window = driver.current_window_handle
-    driver.browsing_context.navigate(context=window, url=url, wait=ReadinessState.COMPLETE)
-    refused = []
-
-    def callback(request):
-        try:
-            request.continue_request()
-        except WebDriverException as error:
-            refused.append((request.url, request._params.get("isBlocked"), error.msg))
-
-    callback_id = driver.network.add_request_handler("before_request", callback)
-    try:
-        driver.browsing_context.navigate(context=window, url=url, wait=ReadinessState.COMPLETE)
-        WebDriverWait(driver, 10).until(lambda _: any(
-            address.endswith("button.png") and blocked is False and "no such request" in message
-            for address, blocked, message in refused))
-    finally:
-        driver.network.remove_request_handler("before_request", callback_id)

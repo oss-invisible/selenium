@@ -23,7 +23,7 @@ from hand import HAND, STOCK_ERROR_RACE, STOCK_RACE
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = ("linux", "windows")
-LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "proofs/lab_tests.py", "proofs/race_proof_tests.py", "rules.py", "stock.tsv")
+LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "proofs/lab_tests.py", "proofs/race_proof_tests.py", "proofs/bidi_race_proof_tests.py", "rules.py", "stock.tsv")
 
 
 def table(text: str):

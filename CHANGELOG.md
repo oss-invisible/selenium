@@ -3,7 +3,11 @@
 ## [Unreleased]
 
 ### Fixed
-
+- `Options.accept_insecure_certs = True` now reaches the browser: a server with
+  a self-signed or otherwise invalid certificate is loaded, and the
+  capabilities say True. It was accepted and ignored. The default stays False,
+  unlike Selenium's Firefox options, which accept such certificates unless told
+  otherwise.
 - `element.submit()` works when the form's button is covered at the edge of the
   view (a bar fixed at the bottom, a horizontal scrollbar): the button is
   scrolled to the centre and clicked there. It used to raise

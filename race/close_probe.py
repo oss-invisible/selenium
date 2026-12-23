@@ -24,6 +24,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{server.server_port}/"
 T0 = [time.monotonic()]
+ON = [False]
 
 
 def say(*what):
@@ -47,12 +48,14 @@ def selenium_side(webdriver, make):
             button = driver.find_element(By.ID, "c")
             T0[0] = time.monotonic()
             say("CASE", kind, "click")
+            ON[0] = True
             try:
                 button.click()
                 say("CASE", kind, "click RETURNED")
             except Exception as error:
                 say("CASE", kind, "click RAISED", type(error).__name__, str(error).split("\n")[0])
             time.sleep(1)
+            ON[0] = False
             say("CASE", kind, "handles", len(driver.window_handles))
         finally:
             driver.quit()
@@ -71,37 +74,36 @@ def playwright_side(context_manager):
             time.sleep(1)
             T0[0] = time.monotonic()
             say("CASE", kind, "click")
+            ON[0] = True
             try:
                 child.click("#c", timeout=15000)
                 say("CASE", kind, "click RETURNED")
             except Exception as error:
                 say("CASE", kind, "click RAISED", type(error).__name__, str(error).split("\n")[0])
             time.sleep(1)
+            ON[0] = False
             say("CASE", kind, "closed", child.is_closed())
 
 
 def trace():
+    """Every message written and received from the click on, with its instant: where the time between the mouse event and the
+    detach goes."""
+    import json
     from invisible_core.juggler.connection import Connection
-    send, dispatch = Connection.send, Connection.dispatch_event
+    write, deliver = Connection._write, Connection._deliver
 
-    def traced_send(self, method, params=None, *args, **kwargs):
-        if method != "Page.dispatchMouseEvent":
-            return send(self, method, params, *args, **kwargs)
-        say("  send", method, params.get("type"), "landsOn" if params.get("landsOn") else "")
-        try:
-            result = send(self, method, params, *args, **kwargs)
-        except Exception as error:
-            say("  FAIL", params.get("type"), type(error).__name__, str(error).split("\n")[0])
-            raise
-        say("  done", params.get("type"), result)
-        return result
+    def traced_write(self, msg):
+        if ON[0]:
+            say("  W", msg.get("id"), msg["method"], (msg.get("params") or {}).get("type", ""))
+        return write(self, msg)
 
-    def traced_dispatch(self, method, params, session):
-        if method in ("Browser.detachedFromTarget", "Browser.attachedToTarget"):
-            say("  event", method)
-        return dispatch(self, method, params, session)
+    def traced_deliver(self, raw):
+        if ON[0]:
+            msg = json.loads(raw)
+            say("  R", msg.get("id", ""), msg.get("method", ""), json.dumps(msg.get("error") or "")[:90])
+        return deliver(self, raw)
 
-    Connection.send, Connection.dispatch_event = traced_send, traced_dispatch
+    Connection._write, Connection._deliver = traced_write, traced_deliver
 
 
 side = sys.argv[1]

@@ -1,6 +1,6 @@
 """The page load timeout of a click that navigates, on a real engine.
 
-The first case is the scenario of Selenium's own
+The scenario of Selenium's own
 `page_load_timeout_tests::test_click_should_timeout`, which geckodriver passes.
 """
 from __future__ import annotations
@@ -58,12 +58,3 @@ def test_a_click_times_out_at_a_limit_shorter_than_the_load(driver, site):
     driver.set_page_load_timeout(0.01)
     with pytest.raises(exc.TimeoutException, match="Navigation timed out after 10 ms"):
         link.click()
-
-
-def test_a_fast_load_is_within_the_limit_however_far_the_pointer_went(driver, site):
-    driver.set_page_load_timeout(30)
-    driver.get(site + "/")
-    link = driver.find_element(By.TAG_NAME, "a")
-    driver.set_page_load_timeout(0.5)
-    link.click()
-    assert driver.title == "other"

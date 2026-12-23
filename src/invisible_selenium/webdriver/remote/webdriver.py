@@ -515,7 +515,7 @@ class WebDriver:
 
             def in_time():
                 if limit is not None and time.monotonic() - pressed > limit:
-                    raise self._navigation_timed_out()
+                    raise self._navigation_timed_out() from None
 
             try:
                 life.wait_for_state(frame_id, "commit", navigation=navigation,

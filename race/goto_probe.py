@@ -30,7 +30,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        body = {"": "<button id=o onclick=\"window.open('?child')\">open</button>",
+        body = {"": "<button id=o onclick=\"window.w = window.open('?child')\">open</button>",
                 "child": "<button id=c onclick='window.close()'>close</button><button id=d disabled>d</button>"
                          "<form><input id=f onkeydown='window.close()'></form>"}.get(kind, "")
         self.wfile.write(("<!doctype html>" + body).encode())
@@ -116,9 +116,9 @@ with opened_browser() as browser:
         child.wait_for_selector("#c")
         del seen[:]
         ASKED.clear()
-        kind = "fetch" if round_ % 2 else "timer"
+        kind = "opener" if round_ % 2 else "timer"
         child.on("console", lambda m: print(f"CASE console {m.text}", flush=True))
-        child.evaluate(FETCH if kind == "fetch" else LATER)
+        (opener.evaluate("() => { fetch('/asked').then(() => window.w.close()); }") if kind == "opener" else child.evaluate(LATER))
         outcome(f"goto{round_}-{kind}", lambda: child.goto(URL + "slow", timeout=12000))
         print(f"CASE goto{round_}-{kind} closed={child.is_closed()} in_context={child in child.context.pages}", flush=True)
         time.sleep(1)

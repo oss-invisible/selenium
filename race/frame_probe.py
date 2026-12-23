@@ -7,6 +7,7 @@ import threading
 import time
 
 ours = len(sys.argv) < 2
+overlay = sys.argv[1:] == ["overlay"]
 if ours:
     from invisible_selenium import webdriver
     from invisible_selenium.webdriver.common.by import By
@@ -30,7 +31,7 @@ const c = document.getElementById('checky'), s = c.form.querySelector('input[typ
 const look = (e) => { const r = e.getClientRects()[0]; const x = Math.floor(r.x + r.width / 2), y = Math.floor(r.y + r.height / 2);
   return {rect: [r.x, r.y, r.width, r.height], tree: document.elementsFromPoint(x, y).map((n) => n.localName).join(','),
           point: (document.elementFromPoint(x, y) || {}).localName}; };
-return {inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], scroll: [scrollX, scrollY],
+return {wide: document.documentElement.scrollWidth, overlay: matchMedia('(-moz-overlay-scrollbars)').matches, inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], scroll: [scrollX, scrollY],
         doc: [document.documentElement.clientWidth, document.documentElement.clientHeight, document.documentElement.scrollHeight],
         ready: document.readyState, check: look(c), submit: look(s), sent: s.outerHTML};
 """
@@ -39,9 +40,12 @@ if ours:
     driver = webdriver.Firefox()
 else:
     options = webdriver.FirefoxOptions()
+    if overlay:
+        options.set_preference("ui.useOverlayScrollbars", 1)
     driver = webdriver.Firefox(options=options)
 print("WEB", os.environ["WEB"], os.path.exists(os.path.join(os.environ["WEB"], "frameset.html")), flush=True)
 try:
+    driver.set_window_size(1550, 830)
     for attempt in range(3):
         driver.get(URL)
         print(f"CASE {attempt} page {driver.title!r} {driver.page_source[:200]!r}", flush=True)

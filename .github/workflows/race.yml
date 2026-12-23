@@ -47,5 +47,8 @@ jobs:
           echo "WEB=$RUNNER_TEMP/up/common/src/web" >> "$GITHUB_ENV"
       - name: submit in a frame, stock
         run: MSYS2_ARG_CONV_EXCL='*' $XVFB python race/frame_probe.py stock
+      - name: submit in a frame, stock with overlay scrollbars
+        if: ${{ !cancelled() }}
+        run: MSYS2_ARG_CONV_EXCL='*' $XVFB python race/frame_probe.py overlay
       - name: submit in a frame, ours
         run: '$XVFB "$OURS" race/frame_probe.py'

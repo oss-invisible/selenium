@@ -418,6 +418,9 @@ class CommonLaunch:
     `__init__`. They already did, identically, which is why this works at all.
     """
 
+    #: `Options.accept_insecure_certs`, which the constructor sets when asked.
+    _accept_insecure_certs = False
+
     def _resolve_headless(self) -> bool:
         """Translate the user's ``headless`` flag.
 

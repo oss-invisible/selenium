@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
+  `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
+  `ActionChains.w3c_actions`, and `EventFiringWebDriver` with
+  `AbstractEventListener`. Actions run tick by tick as in WebDriver; the
+  pointer still travels along a drawn path and keys keep their typing rhythm.
+  Touch and pen pointers, and pen properties on a mouse, are refused by name:
+  the browser declares a mouse.
 - `locate_with` and the relative locators (`above`, `below`, `to_left_of`,
   `to_right_of`, `near` and the `straight_*` forms) in `find_element` and
   `find_elements`. The geometry runs in the client's isolated world: the page

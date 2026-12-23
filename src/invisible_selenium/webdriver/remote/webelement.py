@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import os
 import time
+from abc import ABCMeta
 from typing import Any, Dict, List, Optional
 
 from invisible_core.juggler.connection import Interrupted, ProtocolError
@@ -223,7 +224,7 @@ _GET_ATTRIBUTE_JS = """(el, name, booleans, aliases) => {
 }"""
 
 
-class WebElement:
+class WebElement(metaclass=ABCMeta):
     """Represents a DOM element. Same methods and properties as Selenium's."""
 
     def __init__(self, parent, page, frame_id: str, oid: str) -> None:

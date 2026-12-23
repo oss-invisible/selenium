@@ -53,7 +53,12 @@ def pytest_runtest_logreport(report):
     outcome = "failed" if report.failed and report.when == "call" else "error" if report.failed else "skipped" if report.skipped else "passed"
     old = _seen.get(report.nodeid)
     if old is None or RANK[outcome] > RANK[old[0]]:
-        _seen[report.nodeid] = (outcome, "" if outcome == "passed" else " ".join(_message(report).split())[:300])
+        message = "" if outcome == "passed" else " ".join(_message(report).split())[:300]
+        if old is not None and old[0] == "failed":
+            # The teardown of a test that failed runs on a driver upstream's conftest has quit (`pytest_exception_interact`):
+            # what broke the test is its first failure.
+            message = old[1]
+        _seen[report.nodeid] = (outcome, message)
 
 
 def pytest_runtest_logfinish(nodeid, location):

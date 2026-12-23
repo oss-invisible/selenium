@@ -231,3 +231,13 @@ def test_the_races_and_their_proofs_are_in_stock():
     for test, proof in judge.STOCK_RACE.items():
         assert ("linux", test) in stock and stock[("linux", proof)] == "passed"
         assert f"def {proof.split('::')[1].split('[')[0]}(" in text
+
+
+def test_a_failed_test_keeps_its_message_when_its_teardown_fails_too():
+    import plugin_log
+
+    for when, message in (("call", "driver.script is not supported"), ("teardown", "the session has been quit")):
+        report = type("Report", (), {"nodeid": "t.py::a", "failed": True, "skipped": False, "when": when,
+                                     "longrepr": ("t.py", 1, message)})()
+        plugin_log.pytest_runtest_logreport(report)
+    assert plugin_log._seen.pop("t.py::a") == ("error", "driver.script is not supported")

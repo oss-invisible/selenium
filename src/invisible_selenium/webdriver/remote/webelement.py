@@ -380,7 +380,9 @@ class WebElement(metaclass=ABCMeta):
                               remote["objectId"])
         if "objectId" in remote:
             try:
-                return self._page.injected.by_value(self._ctx, remote["objectId"])
+                with _bridge.translating():
+                    return self._page.injected.by_value(self._ctx,
+                                                        remote["objectId"])
             finally:
                 self._page.injected.release(self._ctx, remote["objectId"])
         return remote.get("value")
@@ -413,6 +415,7 @@ class WebElement(metaclass=ABCMeta):
         (`_IS_ENABLED`)."""
         return bool(self._call(_IS_ENABLED))
 
+    @_bridge.translating()
     def is_displayed(self) -> bool:
         """Whether the element is visible to a user, by Selenium's own rule:
         the isDisplayed atom (`_atom`), which Selenium's client runs as a
@@ -498,6 +501,7 @@ class WebElement(metaclass=ABCMeta):
             "(el) => el.getAttribute('role') || (el.localName || '')")
 
     @property
+    @_bridge.translating()
     def shadow_root(self):
         """The element's shadow root, open or closed, as Marionette's
         `getShadowRoot` answers it (`openOrClosedShadowRoot`): the utility
@@ -585,6 +589,7 @@ class WebElement(metaclass=ABCMeta):
             raise _bridge.translate(e) from None
         return x + origin["x"], y + origin["y"]
 
+    @_bridge.translating()
     def _choose_this_option(self) -> None:
         info = self._call(
             "(el) => { const s = el.closest('select'); if (!s) return null;"
@@ -607,6 +612,7 @@ class WebElement(metaclass=ABCMeta):
                      frame_id=self._frame_id, element_id=select["objectId"],
                      timeout=self._parent._action_timeout(), once=True, force=True)
 
+    @_bridge.translating()
     def submit(self) -> None:
         """Submits a form.
 

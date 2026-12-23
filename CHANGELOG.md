@@ -29,6 +29,10 @@
   sees no script of it.
 
 ### Fixed
+- A frame, document or window that goes while a command is reading it is
+  reported with Selenium's exceptions (`NoSuchWindowException`,
+  `StaleElementReferenceException`), never with an error of the engine, and
+  releasing what the command held no longer replaces its outcome.
 - The script timeout of `execute_async_script` is counted in the page, as on
   the stock client: a callback after it raises `TimeoutException`.
 

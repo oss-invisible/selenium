@@ -27,7 +27,7 @@ from invisible_core import SessionLocale, persona_cookies, prepare_session_geo
 from invisible_core._fpforge import Profile, generate_profile
 from invisible_core.persona_file import pin_of_profile
 
-from ... import _session
+from ... import _bridge, _session
 from ..._engine import assert_wire_version, resolve_executable
 from ..._humanize import ENGINE_BINARY, resolve_cursor_engine
 from invisible_core.juggler.instance import launch as launch_engine
@@ -300,6 +300,7 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         raise exc.UnknownMethodException(
             "uninstall_addon is not supported: the browser takes no add-on from the client")
 
+    @_bridge.translating()
     def get_full_page_screenshot_as_base64(self) -> str:
         """A screenshot of the whole top-level document, as a base64 PNG.
 

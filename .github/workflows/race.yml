@@ -47,7 +47,7 @@ jobs:
       - name: The e2e of the two branches with the core branch
         env: { INVISIBLE_CORE_PIN: allow, INVISIBLE_CORE_AUTOFIX: "off" }
         run: |
-          "$OURS" -m pip install -q pytest pytest-timeout
+          "$OURS" -m pip install -q pytest pytest-timeout "cryptography>=41" "websockets>=13" "h2>=4,<5" "hyperframe>=6.1,<6.2" "aioquic>=1.2"
           "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@44155bd50574d80b7adc49ca3e236a7d1788caff" \
             "git+https://github.com/oss-invisible/selenium@b158b2da9b5fd2915d1bc7b811abaddab4dfe95a" \
             "git+https://github.com/oss-invisible/playwright@fix/78-f203-a-closed-page-ends-its-commands"

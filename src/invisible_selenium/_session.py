@@ -473,6 +473,8 @@ class CommonLaunch:
         # fall back to the host system TZ. The per-realm path works for every zone.
         if self._timezone:
             kwargs["timezoneId"] = self._timezone
+        if self._accept_insecure_certs:
+            kwargs["ignoreHTTPSErrors"] = True
         # The context option is ONE tag, so it gets the decision's primary:
         # what navigator.language reports for the launch prefs. The engine
         # browser turns it back into the same list (SessionLocale.of),

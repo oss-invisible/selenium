@@ -73,6 +73,9 @@ class WebDriver:
     #: Selenium's page load strategy, a key of `_LOAD_STATE`: the constructor
     #: takes it from `Options.page_load_strategy`, which refuses any other.
     _page_load_strategy = "normal"
+    #: `Options.accept_insecure_certs`. False unless asked for, as a Firefox a
+    #: person installed: an invalid certificate is an error page.
+    _accept_insecure_certs = False
 
     def _attach(self, browser, context) -> None:
         self._browser = browser
@@ -89,7 +92,7 @@ class WebDriver:
         self.caps = {"browserName": "firefox",
                      "browserVersion": (browser.version or "").split("/")[-1],
                      "platformName": _platform_name(),
-                     "acceptInsecureCerts": False,
+                     "acceptInsecureCerts": self._accept_insecure_certs,
                      "pageLoadStrategy": self._page_load_strategy,
                      # Every field, as geckodriver answers it: `_to_json`
                      # leaves out the zero ones, which is for SETTING.

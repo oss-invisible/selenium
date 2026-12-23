@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- `Options.accept_insecure_certs = True` now reaches the browser: a server with
+  a self-signed or otherwise invalid certificate is loaded, and the
+  capabilities say True. It was accepted and ignored. The default stays False,
+  unlike Selenium's Firefox options, which accept such certificates unless told
+  otherwise.
+
 ## [77.12.0] - 2026-12-22
 
 The version number now says which engine it drives: the first number is the

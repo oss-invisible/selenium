@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `element.submit()` works when the form's button is covered at the edge of the
+  view (a bar fixed at the bottom, a horizontal scrollbar): the button is
+  scrolled to the centre and clicked there. It used to raise
+  `ElementClickInterceptedException` where Selenium submits.
+
 ## [77.12.0] - 2026-12-22
 
 The version number now says which engine it drives: the first number is the

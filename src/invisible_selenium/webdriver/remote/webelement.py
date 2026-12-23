@@ -164,6 +164,11 @@ _CLEAR_CHECKS = _with_dom("""
   return el.validity.valid && empty ? 'empty' : 'clear';
 """)
 
+#: The element scrolled to the middle of its view, which `submit` asks for when
+#: the click found its button covered at the edge.
+_CENTRE = ("(el) => el.scrollIntoView("
+           "{behavior: 'instant', block: 'center', inline: 'center'})")
+
 #: Marionette's `isElementEnabled` for an element of a web page
 #: (interaction.sys.mjs, `dom.isEnabled`): never in an XML document, otherwise
 #: not `disabled`. Until 0.4.0 this was the engine's Playwright idea of enabled,
@@ -591,6 +596,13 @@ class WebElement:
         which is how a person submits a form without a button. A submission
         started by `form.submit()` fires no submit event at all and one from
         `requestSubmit()` is not something a hand produces.
+
+        ⛔ A COVERED BUTTON IS SCROLLED TO THE CENTRE AND CLICKED THERE. The
+        click's own scroll leaves the button at the bottom edge (block 'end'),
+        where a bar fixed there or a horizontal scrollbar covers it, while
+        Selenium's script submits the form anyway. The engine's scroll command
+        moves nothing here, since it counts such a button as in view. A button
+        covered at the centre too is refused, as a click is.
         """
         # Selenium's submit is a script, and a script meets an open dialog
         # first (dismissed and raised), as every command here does.
@@ -606,8 +618,13 @@ class WebElement:
             raise exc.NoSuchElementException(
                 "To submit an element, it must be nested inside a form element")
         if "objectId" in found:
-            WebElement(self._parent, self._page, self._frame_id,
-                       found["objectId"]).click()
+            button = WebElement(self._parent, self._page, self._frame_id,
+                                found["objectId"])
+            try:
+                button.click()
+            except exc.ElementClickInterceptedException:
+                button._call(_CENTRE)
+                button.click()
             return
         self._act("press", "Enter")
 

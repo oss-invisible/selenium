@@ -9,11 +9,18 @@ import time
 LATER = "setTimeout(() => window.close(), 700)"
 
 
+ASKED = threading.Event()
+
+
 class Site(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         kind = self.path.partition("?")[2]
+        print(f"SERVER got {self.path}", flush=True)
         if self.path.startswith("/slow"):
-            time.sleep(8)
+            ASKED.set()
+            time.sleep(14)
+        if self.path == "/asked":
+            print(f"SERVER asked waited={ASKED.wait(10)}", flush=True)
         if kind == "download":
             self.send_response(200)
             self.send_header("Content-Disposition", "attachment; filename=a.bin")
@@ -93,9 +100,13 @@ with InvisiblePlaywright(seed=4245, headless=True) as browser:
         child = info.value
         child.wait_for_selector("#c")
         del seen[:]
-        child.evaluate(LATER)
-        outcome(f"goto{round_}", lambda: child.goto(URL + "slow", timeout=12000))
-        print(f"CASE goto{round_} closed={child.is_closed()} in_context={child in child.context.pages}", flush=True)
+        ASKED.clear()
+        kind = "fetch" if round_ % 2 else "timer"
+        child.evaluate("() => { fetch('/asked').then(() => window.close()); }" if kind == "fetch" else LATER)
+        outcome(f"goto{round_}-{kind}", lambda: child.goto(URL + "slow", timeout=12000))
+        print(f"CASE goto{round_}-{kind} closed={child.is_closed()} in_context={child in child.context.pages}", flush=True)
         time.sleep(1)
         first = seen[0][0] if seen else 0
-        print(f"CASE goto{round_} order " + " | ".join(f"{(t - first) * 1000:.0f}ms {m} {x}" for t, m, x in seen), flush=True)
+        print(f"CASE goto{round_}-{kind} order " + " | ".join(f"{(t - first) * 1000:.0f}ms {m} {x}" for t, m, x in seen), flush=True)
+        if not child.is_closed():
+            child.close()

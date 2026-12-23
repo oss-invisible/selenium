@@ -39,10 +39,12 @@ jobs:
           git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$RUNNER_TEMP/core"
           (cd "$RUNNER_TEMP/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
             && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)
-      - name: goto while the page closes, stock
-        run: python race/goto_probe.py stock
-      - name: goto while the page closes, with the core branch
-        env: { INVISIBLE_CORE_PIN: allow, INVISIBLE_CORE_AUTOFIX: "off" }
+      - name: The pages of the official suite
         run: |
-          "$OURS" -m pip install -q --no-deps --force-reinstall "git+https://github.com/oss-invisible/core@44155bd50574d80b7adc49ca3e236a7d1788caff"
-          "$OURS" race/goto_probe.py
+          git clone -q --filter=blob:none --no-checkout https://github.com/SeleniumHQ/selenium "$RUNNER_TEMP/up"
+          (cd "$RUNNER_TEMP/up" && git sparse-checkout set --no-cone /common/src/web/ && git fetch -q --depth 1 origin 35c5fab4a58fa5878edb255eb7747b04ca51a015 && git checkout -q 35c5fab4a58fa5878edb255eb7747b04ca51a015)
+          echo "WEB=$RUNNER_TEMP/up/common/src/web" >> "$GITHUB_ENV"
+      - name: submit in a frame, stock
+        run: MSYS2_ARG_CONV_EXCL='*' python race/frame_probe.py stock
+      - name: submit in a frame, ours
+        run: '"$OURS" race/frame_probe.py'

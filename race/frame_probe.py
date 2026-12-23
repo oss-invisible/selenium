@@ -48,7 +48,7 @@ try:
     driver.set_window_size(1550, 830)
     driver.get(URL)
     driver.switch_to.frame(driver.find_element(By.NAME, "third"))
-    driver.execute_script("document.querySelector('input[type=submit]').scrollIntoView({block: 'end', inline: 'nearest'})")
+    driver.execute_script("document.getElementById('checky').form.querySelector('input[type=submit], button').scrollIntoView({block: 'end', inline: 'nearest'})")
     for wait in (0, 0.3, 1.5):
         time.sleep(wait)
         print(f"SCROLLED +{wait} {driver.execute_script(LOOK)}", flush=True)

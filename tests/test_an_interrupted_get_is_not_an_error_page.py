@@ -15,6 +15,7 @@ geckodriver's "Reached error page".
 """
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -134,13 +135,13 @@ def test_a_get_the_page_stopped_times_out_whenever_its_cause_is_told(late):
 
 def test_a_click_waits_for_the_document_told_after_the_stop():
     driver, page, life = _late_driver("location.replace")
-    driver._await_click_navigation(page, "main", None)
+    driver._await_click_navigation(page, "main", None, time.monotonic())
     assert life.states_waited == ["load"]
 
 
 def test_a_click_the_page_stopped_waits_for_nothing():
     driver, page, life = _late_driver(None)
-    driver._await_click_navigation(page, "main", None)
+    driver._await_click_navigation(page, "main", None, time.monotonic())
     assert life.states_waited == []
 
 
@@ -156,5 +157,5 @@ def test_time_running_out_while_the_pages_world_changes_is_the_timeout(road):
         if road == "get":
             driver.get("http://a/next")
         else:
-            driver._await_click_navigation(page, "main", None)
+            driver._await_click_navigation(page, "main", None, time.monotonic())
     assert e.value.msg == "Navigation timed out after 5000 ms"

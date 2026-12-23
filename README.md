@@ -102,7 +102,7 @@ driver = webdriver.Firefox(
 )
 ```
 
-Proxies can be `socks5`, `socks4`, `http` or `https`, and DNS goes through them too. `FirefoxOptions` work as they do in Selenium, `-headless` included. The fields you can pin are the same as in invisible_playwright: **[pinning](https://github.com/oss-invisible/playwright/blob/main/docs/pinning.md)**.
+Proxies can be `socks5`, `socks4`, `http` or `https`, and DNS goes through them too. `FirefoxOptions` work as they do in Selenium, `-headless` included. One default differs: `accept_insecure_certs` is False, as on a Firefox a person installed, so a bad certificate is an error page until you set it to True. The fields you can pin are the same as in invisible_playwright: **[pinning](https://github.com/oss-invisible/playwright/blob/main/docs/pinning.md)**.
 
 ## CLI
 

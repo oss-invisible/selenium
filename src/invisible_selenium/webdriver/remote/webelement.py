@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 from typing import Any, Dict, List, Optional
 
 from invisible_core.juggler.connection import Interrupted, ProtocolError
@@ -163,6 +164,11 @@ _CLEAR_CHECKS = _with_dom("""
   const empty = el.type === 'file' ? !el.files.length : el.value === '';
   return el.validity.valid && empty ? 'empty' : 'clear';
 """)
+
+#: The element scrolled to the middle of its view, which `submit` asks for when
+#: the click found its button covered at the edge.
+_CENTRE = ("(el) => el.scrollIntoView("
+           "{behavior: 'instant', block: 'center', inline: 'center'})")
 
 #: Marionette's `isElementEnabled` for an element of a web page
 #: (interaction.sys.mjs, `dom.isEnabled`): never in an XML document, otherwise
@@ -541,13 +547,25 @@ class WebElement:
                 % (said["el"], said["x"], said["y"], said["over"]))
         frame = self._page.lifecycle.frame(self._frame_id)
         previous = frame.navigation if frame is not None else None
+        pressed = time.monotonic()
         if said.get("option"):
             if not said.get("disabled"):
                 self._choose_this_option()
         else:
             x, y = self._in_main_frame(said["x"], said["y"])
-            self._engine(self._page.actions.click_at, x, y)
-        self._parent._await_click_navigation(self._page, self._frame_id, previous)
+            actions = self._page.actions
+
+            def press():
+                # `Actions.click_at` in its two halves, to read the clock
+                # between the pointer's way there and the button going down.
+                nonlocal pressed
+                actions._approach_to_press((x, y))
+                pressed = time.monotonic()
+                actions._click_at_point((x, y))
+
+            self._engine(press)
+        self._parent._await_click_navigation(self._page, self._frame_id,
+                                             previous, pressed)
 
     def _in_main_frame(self, x: float, y: float):
         """A point of this element's frame, in the main frame's CSS pixels,
@@ -591,6 +609,13 @@ class WebElement:
         which is how a person submits a form without a button. A submission
         started by `form.submit()` fires no submit event at all and one from
         `requestSubmit()` is not something a hand produces.
+
+        ⛔ A COVERED BUTTON IS SCROLLED TO THE CENTRE AND CLICKED THERE. The
+        click's own scroll leaves the button at the bottom edge (block 'end'),
+        where a bar fixed there or a horizontal scrollbar covers it, while
+        Selenium's script submits the form anyway. The engine's scroll command
+        moves nothing here, since it counts such a button as in view. A button
+        covered at the centre too is refused, as a click is.
         """
         # Selenium's submit is a script, and a script meets an open dialog
         # first (dismissed and raised), as every command here does.
@@ -606,8 +631,13 @@ class WebElement:
             raise exc.NoSuchElementException(
                 "To submit an element, it must be nested inside a form element")
         if "objectId" in found:
-            WebElement(self._parent, self._page, self._frame_id,
-                       found["objectId"]).click()
+            button = WebElement(self._parent, self._page, self._frame_id,
+                                found["objectId"])
+            try:
+                button.click()
+            except exc.ElementClickInterceptedException:
+                button._call(_CENTRE)
+                button.click()
             return
         self._act("press", "Enter")
 

@@ -217,6 +217,9 @@ def test_a_test_that_races_on_stock_needs_its_proof_and_still_counts_here(proof,
     for system in ("linux", "windows"):
         results[("stock", system)] = {"m::t": ("failed", "no button yet"), "p::late": (proof, "")}
     assert bool(judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={}, races={"m::t": "p::late"})) is red
+    results[("ours", "linux")]["p::late"] = ("failed", "this package does not race")
+    assert not any("p::late: failed" in line for line in judge.judge(stock, {}, {}, results, [], fresh_stock=False, hand={},
+                                                                    races={"m::t": "p::late"}))
     results[("ours", "linux")]["m::t"] = ("failed", "boom")
     assert any("not listed" in line for line in judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={},
                                                            races={"m::t": "p::late"}))

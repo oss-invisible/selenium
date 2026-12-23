@@ -23,6 +23,8 @@ HAND = {
 #: without waiting for its page. Stock passes when the page wins and fails when it does not, so the fresh outcome of stock is not
 #: compared with stock.tsv; this package is compared as on any test. The proof named here, run in the same round
 #: (proofs/race_proof_tests.py), is the body of the test with the page of the new window one second late: stock does not find it.
+#: It is a fact about stock only, so its outcome here is not compared: this package waits for that page before it hands over
+#: the window, and finds the button.
 _WINDOW = "test.selenium.webdriver.common.window_switching_tests::"
 _LATE = "test.selenium.webdriver.common.race_proof_tests::test_a_new_window_is_switched_to_before_its_page_has_loaded[firefox]"
 STOCK_RACE = {

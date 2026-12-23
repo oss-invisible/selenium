@@ -7,7 +7,7 @@ differs from <base>. `judge <reports> <out> [--stock] [--base <commit>] [--relea
 - a test does not end here as it ends on the stock client and differences.tsv does not list it, or it is listed and now does (remove the line);
 - a listed test of a refused feature fails with a message that does not name it (groups.tsv);
 - a test of hand.py is listed, did not end, or one of its two proofs did not pass on both sides (it is not compared with stock);
-- with --stock, the fresh outcomes of stock are not those of stock.tsv (a test of STOCK_RACE in hand.py: its proof has to pass);
+- with --stock, the fresh outcomes of stock are not those of stock.tsv (a test of STOCK_RACE in hand.py: its proof has to pass there);
 - against <base>, on the same commit of the suite, differences.tsv gained a line or stock.tsv lost a test;
 - the version of this package differs from <base> (or --release) and a line of differences.tsv belongs to a group still open.
 """
@@ -86,6 +86,8 @@ def judge(stock, differences, groups, results, broken, fresh_stock=False, releas
                 reds.append(f"{system} {test}: did not run on this package")
                 continue
             outcome, message = ours[test]
+            if test in races.values():
+                continue
             if test in hand:
                 if outcome not in ("passed", "failed"):
                     reds.append(f"{system} {test}: {outcome}: a test of hand.py still has to run to its end: {message}")
@@ -131,7 +133,7 @@ def proposed(out: pathlib.Path, stock, differences, results, fresh_stock) -> Non
     now = {}
     for (system, test), expected in stock.items():
         value = results.get(("ours", system), {}).get(test)
-        if value is not None and value[0] != expected and test not in HAND:
+        if value is not None and value[0] != expected and test not in HAND and test not in STOCK_RACE.values():
             now[(system, test)] = differences.get((system, test), "F203z")
     out.mkdir(parents=True, exist_ok=True)
     head = (HERE / "stock.tsv").read_text(encoding="utf-8").splitlines()[0]

@@ -7,7 +7,7 @@ differs from <base>. `judge <reports> <out> [--stock] [--base <commit>] [--relea
 - a test does not end here as it ends on the stock client and differences.tsv does not list it, or it is listed and now does (remove the line);
 - a listed test of a refused feature fails with a message that does not name it (groups.tsv);
 - a test of hand.py is listed, did not end, or one of its two proofs did not pass on both sides (it is not compared with stock);
-- with --stock, the fresh outcomes of stock are not those of stock.tsv;
+- with --stock, the fresh outcomes of stock are not those of stock.tsv (a test of STOCK_RACE in hand.py: its proof has to pass);
 - against <base>, on the same commit of the suite, differences.tsv gained a line or stock.tsv lost a test;
 - the version of this package differs from <base> (or --release) and a line of differences.tsv belongs to a group still open.
 """
@@ -18,12 +18,12 @@ import re
 import subprocess
 import sys
 
-from hand import HAND
+from hand import HAND, STOCK_RACE
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = ("linux", "windows")
-LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "proofs/lab_tests.py", "rules.py", "stock.tsv")
+LISTS = ("SHA", "differences.tsv", "groups.tsv", "hand.py", "proofs/hand_proof_tests.py", "proofs/lab_tests.py", "proofs/race_proof_tests.py", "rules.py", "stock.tsv")
 
 
 def table(text: str):
@@ -68,7 +68,7 @@ def read_outside(root) -> dict:
     return found
 
 
-def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND) -> list:
+def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND, races=STOCK_RACE) -> list:
     reds = [f"broken: {line}" for line in broken]
     for key, group in sorted(differences.items()):
         if group not in groups:
@@ -109,7 +109,11 @@ def judge(stock, differences, groups, results, broken, fresh_stock=False, releas
             fresh = results.get(("stock", system), {})
             for test in sorted({t for s, t in stock if s == system} | set(fresh)):
                 was, now = stock.get((system, test)), fresh.get(test, ("missing",))[0]
-                if was != now:
+                if test in races:
+                    proof = races[test]
+                    if (stock.get((system, proof)), fresh.get(proof, ("missing",))[0]) != ("passed", "passed"):
+                        reds.append(f"{system} {test}: its proof {proof} has to pass on stock")
+                elif was != now:
                     reds.append(f"{system} {test}: stock.tsv says {was}, stock gave {now}")
     return reds
 

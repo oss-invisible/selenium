@@ -207,3 +207,24 @@ def test_a_test_outside_the_laboratory_runs_on_neither_side(tmp_path):
 
 def test_our_own_tests_are_copied_and_listed():
     assert all((judge.HERE / name).is_file() and f"proofs/{Path(name).name}" in judge.LISTS for name in run.PROOFS)
+
+
+@pytest.mark.parametrize("proof, red", [("passed", False), ("failed", True)])
+def test_a_test_that_races_on_stock_needs_its_proof_and_still_counts_here(proof, red):
+    stock = {(system, test): "passed" for system in ("linux", "windows") for test in ("m::t", "p::late")}
+    results = {(side, system): {"m::t": ("passed", ""), "p::late": ("passed", "")}
+               for side in ("ours", "stock") for system in ("linux", "windows")}
+    for system in ("linux", "windows"):
+        results[("stock", system)] = {"m::t": ("failed", "no button yet"), "p::late": (proof, "")}
+    assert bool(judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={}, races={"m::t": "p::late"})) is red
+    results[("ours", "linux")]["m::t"] = ("failed", "boom")
+    assert any("not listed" in line for line in judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={},
+                                                           races={"m::t": "p::late"}))
+
+
+def test_the_races_and_their_proofs_are_in_stock():
+    stock = judge.read_stock((judge.HERE / "stock.tsv").read_text(encoding="utf-8"))
+    text = (judge.HERE / "proofs" / "race_proof_tests.py").read_text(encoding="utf-8")
+    for test, proof in judge.STOCK_RACE.items():
+        assert ("linux", test) in stock and stock[("linux", proof)] == "passed"
+        assert f"def {proof.split('::')[1].split('[')[0]}(" in text

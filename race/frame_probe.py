@@ -31,7 +31,7 @@ const c = document.getElementById('checky'), s = c.form.querySelector('input[typ
 const look = (e) => { const r = e.getClientRects()[0]; const x = Math.floor(r.x + r.width / 2), y = Math.floor(r.y + r.height / 2);
   return {rect: [r.x, r.y, r.width, r.height], tree: document.elementsFromPoint(x, y).map((n) => n.localName).join(','),
           point: (document.elementFromPoint(x, y) || {}).localName}; };
-return {wide: document.documentElement.scrollWidth, overlay: matchMedia('(-moz-overlay-scrollbars)').matches, inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], scroll: [scrollX, scrollY],
+return {body: [document.body.clientWidth, document.body.clientHeight], wide: document.documentElement.scrollWidth, overlay: matchMedia('(-moz-overlay-scrollbars)').matches, inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], scroll: [scrollX, scrollY],
         doc: [document.documentElement.clientWidth, document.documentElement.clientHeight, document.documentElement.scrollHeight],
         ready: document.readyState, check: look(c), submit: look(s), sent: s.outerHTML};
 """
@@ -46,6 +46,12 @@ else:
 print("WEB", os.environ["WEB"], os.path.exists(os.path.join(os.environ["WEB"], "frameset.html")), flush=True)
 try:
     driver.set_window_size(1550, 830)
+    driver.get(URL)
+    driver.switch_to.frame(driver.find_element(By.NAME, "third"))
+    driver.execute_script("document.querySelector('input[type=submit]').scrollIntoView({block: 'end', inline: 'nearest'})")
+    for wait in (0, 0.3, 1.5):
+        time.sleep(wait)
+        print(f"SCROLLED +{wait} {driver.execute_script(LOOK)}", flush=True)
     for attempt in range(3):
         driver.get(URL)
         print(f"CASE {attempt} page {driver.title!r} {driver.page_source[:200]!r}", flush=True)

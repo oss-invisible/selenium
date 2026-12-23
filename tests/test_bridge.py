@@ -111,6 +111,14 @@ def test_async_scripts_append_the_callback_without_calling_array_methods():
     assert ".push(" not in decl and ".slice(" not in decl
 
 
+def test_the_script_timeout_of_an_async_script_is_counted_in_the_page():
+    decl = _bridge.script_declaration("arguments[0]()", False, is_async=True,
+                                      timeout_ms=500)
+    assert "AbortSignal.timeout(500)" in decl and "setTimeout" not in decl
+    error = _bridge.translate(RuntimeError("Error: " + _bridge.SCRIPT_TIMED_OUT))
+    assert isinstance(error, exc.TimeoutException)
+
+
 def test_nested_elements_use_the_placeholder_rebuild():
     decl = _bridge.script_declaration("return 1", True, is_async=False)
     assert "__invisible_selenium_element__" in decl

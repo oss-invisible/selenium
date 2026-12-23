@@ -6,8 +6,9 @@ it is. Only Firefox exists here, because the browser is the patched Firefox.
 """
 from .common.action_chains import ActionChains
 from .common.keys import Keys
+from .common.proxy import Proxy
 from .firefox.options import Options as FirefoxOptions
 from .firefox.service import Service as FirefoxService
 from .firefox.webdriver import WebDriver as Firefox
 
-__all__ = ["Firefox", "FirefoxOptions", "FirefoxService", "ActionChains", "Keys"]
+__all__ = ["Firefox", "FirefoxOptions", "FirefoxService", "ActionChains", "Keys", "Proxy"]

@@ -26,6 +26,7 @@ import uuid
 import warnings
 from typing import Any, Dict, List, Optional
 
+from .script_key import ScriptKey
 from ... import _bridge, _serde
 from invisible_core.juggler.connection import Interrupted
 from invisible_core.juggler.injected import ContextDestroyed
@@ -63,6 +64,20 @@ _CLICK_UNLOAD_WINDOW = 0.05
 _CLICK_UNLOAD_TIMEOUT = 5.0
 
 
+_BIDI = "WebDriver BiDi is not offered"
+_AUTHN = "WebAuthn virtual authenticators are not offered"
+
+
+def _refused_method(name: str, why: str):
+    def refuse(self, *args, **kwargs):
+        raise exc.UnknownMethodException("%s is not supported: %s" % (name, why))
+    return refuse
+
+
+def _refused_property(name: str, why: str) -> property:
+    return property(_refused_method(name, why))
+
+
 class WebDriver:
     """Same methods and properties as `selenium.webdriver.remote.webdriver.WebDriver`.
 
@@ -77,6 +92,7 @@ class WebDriver:
     #: `Options.accept_insecure_certs`. False unless asked for, as a Firefox a
     #: person installed: an invalid certificate is an error page.
     _accept_insecure_certs = False
+    _prompt_behavior = "dismiss and notify"
 
     def _attach(self, browser, context) -> None:
         self._browser = browser
@@ -85,6 +101,8 @@ class WebDriver:
         self._page = None
         self._frame: Optional[str] = None
         self._timeouts = Timeouts(implicit_wait=0, page_load=300, script=30)
+        #: Scripts kept by `pin_script`, by the id of their key.
+        self.pinned_scripts: dict = {}
         self._dialogs: Dict[str, dict] = {}
         self._dialogs_lock = threading.Lock()
         self._watched: set = set()
@@ -99,7 +117,7 @@ class WebDriver:
                      # leaves out the zero ones, which is for SETTING.
                      "timeouts": {"implicit": 0, "pageLoad": 300000,
                                   "script": 30000},
-                     "unhandledPromptBehavior": "dismiss and notify"}
+                     "unhandledPromptBehavior": self._prompt_behavior}
 
     # ── session ─────────────────────────────────────────────────────────────
     @property
@@ -206,6 +224,12 @@ class WebDriver:
         dialog = self._pending_dialog(page)
         if dialog is None:
             return
+        if self._prompt_behavior == "ignore":
+            # The dialog stays open for the client, and the command says so.
+            raise exc.UnexpectedAlertPresentException(
+                alert_text=dialog.get("message") or "",
+                msg='Unexpected %s dialog detected. Performed handler "ignore"'
+                    % (dialog.get("type") or "alert"))
         self._dialog_answered(page)
         try:
             page.send("Page.handleDialog",
@@ -425,6 +449,13 @@ class WebDriver:
         would run to the timeout. Any document after it ends the wait, as
         Marionette's listener follows one.
 
+        ⛔ OURS IS NOT ALWAYS GONE. A navigation the old page had already sent
+        (`window.location` from a script) may commit after our command and
+        before ours starts: the engine's rule calls ours interrupted, and ours
+        then loads all the same. While ours is the frame's current navigation
+        and was not aborted, its own load ends the wait; a later one would
+        never come.
+
         ⛔ AND THE SAME-DOCUMENT COUNT IS READ AFTER A ROUND TRIP TO THE PAGE
         (`_mark_after_a_stop`): a `document.open()` moves it, and read before
         that change has been reported it would end the wait at once."""
@@ -439,9 +470,19 @@ class WebDriver:
                 now = self._mark_after_a_stop(page, page.main_frame_id, left())
                 since = NavigationMark(stopped, now.same_document,
                                        now.interruptions)
+                state = _LOAD_STATE[self._page_load_strategy]
+                frame = page.lifecycle.frame(page.main_frame_id)
+                if (stopped is not None and frame is not None
+                        and frame.navigation == stopped
+                        and stopped not in frame.aborted):
+                    if state is not None:
+                        page.lifecycle.wait_for_state(
+                            page.main_frame_id, state, navigation=stopped,
+                            timeout=left(), began=now.interruptions,
+                            replaced="follow")
+                    return
                 page.lifecycle.wait_for_new_navigation(
-                    page.main_frame_id, since,
-                    _LOAD_STATE[self._page_load_strategy], timeout=left(),
+                    page.main_frame_id, since, state, timeout=left(),
                     replaced="follow")
                 return
             except NavigationError as e:
@@ -794,7 +835,38 @@ class WebDriver:
         included; the result comes back as Python values, with elements as
         WebElements. A returned promise is awaited, as W3C specifies.
         """
+        if isinstance(script, ScriptKey):
+            try:
+                script = self.pinned_scripts[script.id]
+            except KeyError:
+                raise exc.JavascriptException(
+                    "Pinned script could not be found: %s" % (script.id,)) from None
         return self._run_script(script, args, is_async=False)
+
+    # ── pinned scripts ──────────────────────────────────────────────────────
+    # Kept by the client, as Selenium's: the page receives the script only
+    # when `execute_script` runs it.
+    def pin_script(self, script: str, script_key=None) -> ScriptKey:
+        warnings.warn("pin_script is deprecated, use driver.script.pin() instead",
+                      DeprecationWarning, stacklevel=2)
+        key = ScriptKey(script_key)
+        self.pinned_scripts[key.id] = script
+        return key
+
+    def unpin(self, script_key: ScriptKey) -> None:
+        warnings.warn("unpin is deprecated, use driver.script.unpin() instead",
+                      DeprecationWarning, stacklevel=2)
+        try:
+            self.pinned_scripts.pop(script_key.id)
+        except KeyError:
+            raise KeyError("No script with key: %s existed in %s"
+                           % (script_key, self.pinned_scripts)) from None
+
+    def get_pinned_scripts(self) -> list:
+        warnings.warn(
+            "get_pinned_scripts is deprecated, use driver.script.pin() to manage "
+            "preload scripts instead", DeprecationWarning, stacklevel=2)
+        return list(self.pinned_scripts)
 
     def execute_async_script(self, script: str, *args):
         """Runs asynchronous JavaScript: the last argument is a callback the
@@ -824,8 +896,9 @@ class WebDriver:
                 protocol_args, nested = marshal.arguments(args)
             except ContextDestroyed as e:
                 raise _bridge.translate(e) from None
-            declaration = _bridge.script_declaration(script, nested,
-                                                     is_async=is_async)
+            declaration = _bridge.script_declaration(
+                script, nested, is_async=is_async,
+                timeout_ms=int(timeout * 1000))
             try:
                 remote = page.injected.call_raw(marshal.ctx, declaration,
                                                 protocol_args,
@@ -833,6 +906,11 @@ class WebDriver:
             except ContextDestroyed as e:
                 if any("objectId" in a for a in protocol_args):
                     raise _bridge.translate(e) from None
+                if is_async:
+                    # Marionette's answer to a script whose callback went
+                    # with its document.
+                    raise exc.JavascriptException(
+                        "Document was unloaded") from None
                 return None
             try:
                 return marshal.result(remote)
@@ -848,7 +926,7 @@ class WebDriver:
         except TimeoutError:
             raise exc.TimeoutException(
                 "Timed out after %s ms" % int(timeout * 1000)) from None
-        except exc.WebDriverException:
+        except (exc.WebDriverException, TypeError):
             raise
         except Exception as e:
             error = _bridge.translate(e)
@@ -1107,7 +1185,11 @@ class WebDriver:
 
     def set_window_rect(self, x=None, y=None, width=None, height=None) -> dict:
         self._check_alert()
-        if (x is not None or y is not None) and width is None and height is None:
+        if x is None and y is None and not height and not width:
+            # Selenium's own check, before anything is sent.
+            raise exc.InvalidArgumentException(
+                "x and y or height and width need values")
+        if x is not None or y is not None:
             raise exc.WebDriverException(
                 "moving the window is not supported: the window position is "
                 "part of the screen geometry the profile declares")
@@ -1143,8 +1225,40 @@ class WebDriver:
     def print_page(self, print_options=None) -> str:
         raise exc.UnknownMethodException("print_page is not supported")
 
+    # ── Selenium's features this browser does not offer: refused by name ────
+    script = _refused_property("driver.script", _BIDI)
+    network = _refused_property("driver.network", _BIDI)
+    browser = _refused_property("driver.browser", _BIDI)
+    _session = _refused_property("driver._session", _BIDI)
+    browsing_context = _refused_property("driver.browsing_context", _BIDI)
+    storage = _refused_property("driver.storage", _BIDI)
+    permissions = _refused_property("driver.permissions", _BIDI)
+    webextension = _refused_property("driver.webextension", _BIDI)
+    emulation = _refused_property("driver.emulation", _BIDI)
+    input = _refused_property("driver.input", _BIDI)
+    request = _refused_property("driver.request", "there is no request context of the client")
+    add_virtual_authenticator = _refused_method("add_virtual_authenticator", _AUTHN)
+    remove_virtual_authenticator = _refused_method("remove_virtual_authenticator", _AUTHN)
+    virtual_authenticator_id = _refused_property("virtual_authenticator_id", _AUTHN)
+    add_credential = _refused_method("add_credential", _AUTHN)
+    get_credentials = _refused_method("get_credentials", _AUTHN)
+    remove_credential = _refused_method("remove_credential", _AUTHN)
+    remove_all_credentials = _refused_method("remove_all_credentials", _AUTHN)
+    set_user_verified = _refused_method("set_user_verified", _AUTHN)
+
     def get_log(self, log_type):
         raise exc.UnknownMethodException("get_log is not supported")
+
+    @property
+    def command_executor(self):
+        raise exc.UnknownMethodException(
+            "command_executor is not supported: there is no driver server and "
+            "no HTTP client, the browser is driven over its own pipe")
+
+    def execute(self, driver_command: str, params: Optional[dict] = None):
+        raise exc.UnknownMethodException(
+            "execute is not supported: there are no WebDriver commands to send; "
+            "call the method of the driver")
 
     @property
     def log_types(self):

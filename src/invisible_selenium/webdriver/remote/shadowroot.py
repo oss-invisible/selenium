@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import List
 
+from ..._bridge import UTILITY_WORLD
 from ...common import exceptions as exc
 from ...webdriver.common.by import By
 
@@ -24,6 +25,22 @@ class ShadowRoot:
         return '<%s.%s (session="%s", element="%s")>' % (
             type(self).__module__, type(self).__name__,
             self.session.session_id, self._id)
+
+    def __eq__(self, other) -> bool:
+        """Same node, not same reference, as `WebElement.__eq__`."""
+        if not isinstance(other, ShadowRoot):
+            return False
+        if other is self:
+            return True
+        if other._page is not self._page or other._frame_id != self._frame_id:
+            return False
+        return bool(self._page.injected.call_raw(
+            self._page.injected.contexts.get((self._frame_id, UTILITY_WORLD)),
+            "(a, b) => a === b",
+            [{"objectId": self._oid}, {"objectId": other._oid}]).get("value"))
+
+    def __hash__(self) -> int:
+        return hash((self._page.target_id, self._frame_id))
 
     def _check_alive(self) -> None:
         self.session._check_alert()

@@ -224,6 +224,14 @@ _GET_ATTRIBUTE_JS = """(el, name, booleans, aliases) => {
 }"""
 
 
+
+def _typing(values) -> str:
+    """The characters `send_keys` types, as Selenium's `keys_to_typing`
+    flattens its arguments: a list of keys is its keys, not its repr."""
+    return "".join(str(v) if isinstance(v, (str, int, float)) else _typing(v)
+                   for v in values)
+
+
 class WebElement(metaclass=ABCMeta):
     """Represents a DOM element. Same methods and properties as Selenium's."""
 
@@ -422,7 +430,9 @@ class WebElement(metaclass=ABCMeta):
         where a page that replaced `getComputedStyle` counts every call: 690
         on the bench page of 2026-10-13, where this counts 0, with the same 48
         answers."""
-        self._check_alive()
+        # A node that left the document is stale, as Marionette's
+        # `getKnownElement` answers it: the engine's atom does not ask.
+        self._call("(el) => 0")
         try:
             return self._page.send("Page.elementAtom", {
                 "frameId": self._frame_id, "objectId": self._oid,
@@ -463,15 +473,10 @@ class WebElement(metaclass=ABCMeta):
     @property
     def location_once_scrolled_into_view(self) -> dict:
         """Scrolls the element into view, then answers where it is on screen."""
-        self._check_alive()
-        try:
-            self._page.injected.scroll_into_view(self._frame_id, self._oid)
-            box = self._page.injected.bounding_box(self._frame_id, self._oid)
-        except Exception as e:
-            raise _bridge.translate(e) from None
-        if box is None:
-            return {"x": 0, "y": 0}
-        return {"x": round(box["x"]), "y": round(box["y"])}
+        at = self._call(
+            "(el) => { el.scrollIntoView(true);"
+            " const r = el.getBoundingClientRect(); return {x: r.x, y: r.y}; }")
+        return {"x": round(at["x"]), "y": round(at["y"])}
 
     def value_of_css_property(self, property_name) -> str:
         """The value of a CSS property, as computed."""
@@ -682,7 +687,7 @@ class WebElement(metaclass=ABCMeta):
         with the session's rhythm; `Keys` modifiers stay down until they are
         sent again, until `Keys.NULL`, or until the end of the call.
         """
-        text = "".join(str(v) for v in value)
+        text = _typing(value)
         kind = self._call("(el) => ((el.localName || '') === 'input') ?"
                           " (el.type || '').toLowerCase() : null")
         if kind == "file":

@@ -76,7 +76,5 @@ jobs:
           cp race/race_tests.py "$T/suite/py/test/selenium/webdriver/common/race_tests.py"
           cd "$T/suite/py"
           a=$(cat "$T/pytest-args")
-          python -m pytest test/selenium/webdriver/common/window_switching_tests.py \
-            -k "closes_an_open_window or handles_after_closing" --count=20 -p no:rerunfailures --timeout 90 -q -rf --tb=line $a || true
-          python -m pytest test/selenium/webdriver/common/race_tests.py --count=20 -p no:rerunfailures --timeout 90 -rA --tb=line $a \
+          python -m pytest test/selenium/webdriver/common/race_tests.py -k loads_late --count=5 -p no:rerunfailures --timeout 90 -rA --tb=line $a \
             | grep -E 'AT SWITCH|passed|failed|^E|Error' || true

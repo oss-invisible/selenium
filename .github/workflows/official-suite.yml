@@ -48,11 +48,11 @@ jobs:
   # The Ubuntu packages of the Linux parts, read from the archive once per runner image and list, never by the parts themselves.
   linux-deps:
     needs: plan
-    uses: ./.github/workflows/linux-deps.yml
+    uses: oss-invisible/playwright/.github/workflows/linux-deps.yml@aed6f499b82a244b2053e4a56e652dee9f87b987
     with:
       name: official
       packages: xvfb
-      playwright_firefox: true
+      playwright_wrapper_ref: aed6f499b82a244b2053e4a56e652dee9f87b987
 
   part:
     name: ${{ matrix.side }} ${{ matrix.system }} part ${{ matrix.part }}
@@ -84,12 +84,11 @@ jobs:
             [ "$attempt" = 3 ] && exit 1; sleep 10
           done
           python official_suite/from_base.py "$BASE"
-      - name: The Linux packages (the linux-deps job, no mirror)
+      - name: The Linux packages of the run (no mirror)
         if: matrix.system == 'linux'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: ./.github/actions/linux-deps
         with:
-          name: ${{ needs.linux-deps.outputs.artifact }}
-          path: /tmp/linux-deps
+          artifact: ${{ needs.linux-deps.outputs.artifact }}
       - name: Paths, display and no real sites
         run: |
           temp="$RUNNER_TEMP"
@@ -107,13 +106,6 @@ jobs:
             printf '\n%s' "$block" | sudo tee -a "$hosts" > /dev/null
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             echo "XVFB=xvfb-run -a" >> "$GITHUB_ENV"
-            # apt reads only the repository of the linux-deps job, and the roots are installed by name with --no-download.
-            sudo mkdir -p /tmp/linux-deps-apt/lists/partial /tmp/linux-deps-apt/parts
-            echo "deb [trusted=yes] file:/tmp/linux-deps ./" | sudo tee /tmp/linux-deps-apt/sources.list >/dev/null
-            APT="-o Dir::Etc::SourceList=/tmp/linux-deps-apt/sources.list -o Dir::Etc::SourceParts=/tmp/linux-deps-apt/parts -o Dir::State::Lists=/tmp/linux-deps-apt/lists -o Acquire::Languages=none"
-            sudo apt-get $APT update
-            sudo cp /tmp/linux-deps/*.deb /var/cache/apt/archives/
-            sudo apt-get $APT install -y --no-download --no-install-recommends $(cat /tmp/linux-deps/roots.txt)
           fi
       - name: The suite, at the pinned commit
         run: |

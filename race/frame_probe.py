@@ -40,9 +40,11 @@ if ours:
 else:
     options = webdriver.FirefoxOptions()
     driver = webdriver.Firefox(options=options)
+print("WEB", os.environ["WEB"], os.path.exists(os.path.join(os.environ["WEB"], "frameset.html")), flush=True)
 try:
     for attempt in range(3):
         driver.get(URL)
+        print(f"CASE {attempt} page {driver.title!r} {driver.page_source[:200]!r}", flush=True)
         driver.switch_to.frame(driver.find_element(By.NAME, "third"))
         box = driver.find_element(By.ID, "checky")
         print(f"CASE {attempt} before {driver.execute_script(LOOK)}", flush=True)

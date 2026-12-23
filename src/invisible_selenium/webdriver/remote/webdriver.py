@@ -475,7 +475,8 @@ class WebDriver:
             "Navigation timed out after %d ms" % self._timeouts._page_load)
 
     def _await_click_navigation(self, page, frame_id: str,
-                                previous: Optional[str]) -> None:
+                                previous: Optional[str],
+                                pressed: float) -> None:
         """What Marionette does after an element click: if the click starts to
         unload the page, wait for the page it unloads into.
 
@@ -488,6 +489,13 @@ class WebDriver:
         timeout. A click that unloads nothing (a button, a link with
         `target=_blank`, a hash) waits for nothing, and neither does the
         "none" strategy.
+
+        ⛔ THE PAGE LOAD TIMEOUT OF A CLICK RUNS FROM THE PRESS (`pressed`,
+        a `time.monotonic`). Marionette wraps the click itself in the timed
+        promise, so a limit shorter than the navigation ends the command even
+        when the page has loaded by the time the wait looks at it. The
+        pointer's way to the element is before the press and is not the
+        page's time. A click that navigates nowhere has no limit.
         """
         state = _LOAD_STATE.get(self._page_load_strategy)
         if state is None:
@@ -499,30 +507,39 @@ class WebDriver:
             if navigation is None:
                 return
             limit = self._timeouts.page_load
-            began = time.monotonic()
+
+            def left():
+                if limit is None:
+                    return None
+                return max(0.0, limit - (time.monotonic() - pressed))
+
+            def in_time():
+                if limit is not None and time.monotonic() - pressed > limit:
+                    raise self._navigation_timed_out()
+
             try:
                 life.wait_for_state(frame_id, "commit", navigation=navigation,
                                     timeout=_CLICK_UNLOAD_TIMEOUT)
             except TimeoutError:
+                in_time()
                 return  # it started, and did not unload: Marionette stops waiting
             except NavigationError as e:
                 if not _waited_through(e):
                     raise exc.WebDriverException("Reached error page: %s" % e) from None
                 if not isinstance(e, NavigationInterrupted):
                     try:
-                        now = self._mark_after_a_stop(
-                            page, frame_id,
-                            max(0.0, limit - (time.monotonic() - began)))
+                        now = self._mark_after_a_stop(page, frame_id, left())
                     except (TimeoutError, ContextDestroyed):
                         raise self._navigation_timed_out() from None
                     if now.navigation == navigation:
+                        in_time()
                         return  # stopped, nothing took its place: no unload
                 # another document took its place: wait for that one below
             try:
-                life.wait_for_state(frame_id, state,
-                                    timeout=max(0.0, limit - (time.monotonic() - began)))
+                life.wait_for_state(frame_id, state, timeout=left())
             except TimeoutError:
                 raise self._navigation_timed_out() from None
+            in_time()
         except Interrupted:
             return  # a dialog opened: the wait ends, the dialog stays open
 

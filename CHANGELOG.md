@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A click that navigates now honours the page load timeout from the moment
+  the button goes down, as Selenium with geckodriver does.
+
 ## [77.12.0] - 2026-12-22
 
 The version number now says which engine it drives: the first number is the

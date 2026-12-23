@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 from typing import Any, Dict, List, Optional
 
 from invisible_core.juggler.connection import Interrupted, ProtocolError
@@ -541,13 +542,25 @@ class WebElement:
                 % (said["el"], said["x"], said["y"], said["over"]))
         frame = self._page.lifecycle.frame(self._frame_id)
         previous = frame.navigation if frame is not None else None
+        pressed = time.monotonic()
         if said.get("option"):
             if not said.get("disabled"):
                 self._choose_this_option()
         else:
             x, y = self._in_main_frame(said["x"], said["y"])
-            self._engine(self._page.actions.click_at, x, y)
-        self._parent._await_click_navigation(self._page, self._frame_id, previous)
+            actions = self._page.actions
+
+            def press():
+                # `Actions.click_at` in its two halves, to read the clock
+                # between the pointer's way there and the button going down.
+                nonlocal pressed
+                actions._approach_to_press((x, y))
+                pressed = time.monotonic()
+                actions._click_at_point((x, y))
+
+            self._engine(press)
+        self._parent._await_click_navigation(self._page, self._frame_id,
+                                             previous, pressed)
 
     def _in_main_frame(self, x: float, y: float):
         """A point of this element's frame, in the main frame's CSS pixels,

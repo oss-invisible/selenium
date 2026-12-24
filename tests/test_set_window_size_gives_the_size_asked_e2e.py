@@ -9,6 +9,8 @@ import pytest
 
 from invisible_selenium import webdriver
 
+pytestmark = pytest.mark.e2e
+
 #: One height above and one below 720 px, where the density of the toolbar changes.
 SIZES = [(1000, 900), (900, 600)]
 

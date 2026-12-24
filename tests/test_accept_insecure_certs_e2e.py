@@ -48,6 +48,7 @@ def self_signed(tmp_path_factory):
     server.shutdown()
 
 
+@pytest.mark.e2e
 @pytest.mark.parametrize("persistent", [False, True], ids=["new_context", "profile_dir"])
 @pytest.mark.parametrize("accept", [False, True], ids=["default", "accept"])
 def test_a_self_signed_server_is_reached_only_when_asked_for(firefox_binary, self_signed, tmp_path,

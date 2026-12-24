@@ -9,7 +9,9 @@
   refused by name when the driver starts, `Options.proxy` among them (pass
   `proxy=` to `webdriver.Firefox`); before, assigning it was silently ignored.
 - What is not offered is refused by name: the WebDriver BiDi modules of the
-  driver, virtual authenticators, `driver.request` and `FirefoxProfile`.
+  driver, virtual authenticators, `driver.request`, `FirefoxProfile`,
+  `print_page` and `PrintOptions`: the browser offers no PDF print to the
+  client; for an image of the whole page use `save_full_page_screenshot`.
 - Pinned scripts: `pin_script`, `unpin`, `get_pinned_scripts` and `ScriptKey`.
 - `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
   `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,

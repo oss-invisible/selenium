@@ -77,3 +77,20 @@ def test_a_disposed_actor_of_a_page_that_stays_is_raised_at_the_limit():
         with _bridge.closing_own_window(page, 0.05):
             raise exc.WebDriverException("browser::page is disposed.")
     assert page.conn.listeners == []
+
+
+def test_a_page_that_stays_waits_for_the_tab_report_and_not_for_the_commands_limit(monkeypatch):
+    waited = []
+
+    class Event:
+        def set(self):
+            pass
+
+        def wait(self, timeout):
+            waited.append(timeout)
+
+    monkeypatch.setattr(_bridge, "threading", SimpleNamespace(Event=Event))
+    with pytest.raises(exc.WebDriverException):
+        with _bridge.closing_own_window(_page(), 300):
+            raise exc.WebDriverException("browser::page is disposed.")
+    assert waited == [5]

@@ -520,6 +520,11 @@ __all__ = ["css_for", "query", "type_keys", "translate", "Marshal",
            "script_declaration", "KEY_NAMES", "UTILITY_WORLD", "poll"]
 
 
+#: Seconds at most for the engine to report a closed tab, which it does within milliseconds. A page that stays and changes
+#: process during a command answers "is disposed" too, and no report follows: its error must not wait for the command's limit.
+_TAB_REPORT_WAIT = 5
+
+
 @contextlib.contextmanager
 def closing_own_window(page, limit):
     """A command that closes its own window (`window.close()`) did what it was for, as geckodriver reports it: it ends
@@ -527,13 +532,13 @@ def closing_own_window(page, limit):
 
     The engine says it in more than one way (a closed target, an input event no page handled, a disposed actor), so
     the error is not what decides: whether the page is still there does. A disposed actor can be answered before the
-    tab is reported gone, so that one waits for the report, within the command's own `limit` in seconds.
+    tab is reported gone, so that one waits for the report: `_TAB_REPORT_WAIT` seconds, or the command's `limit` if less.
     """
     try:
         yield
     except (exc.WebDriverException, ProtocolError, TargetClosedError) as error:
         if "is disposed" in str(error):
-            _wait_until_gone(page, limit)
+            _wait_until_gone(page, min(limit, _TAB_REPORT_WAIT))
         if page in page.context.pages:
             raise
 

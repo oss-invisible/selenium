@@ -1,5 +1,6 @@
 """The judge and the runner of the upstream suite (official_suite/): what is red, what is green, and what the downloaded tests are given."""
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -263,3 +264,41 @@ def test_a_failed_test_keeps_its_message_when_its_teardown_fails_too():
                                      "longrepr": ("t.py", 1, message)})()
         plugin_log.pytest_runtest_logreport(report)
     assert plugin_log._seen.pop("t.py::a") == ("error", "driver.script is not supported")
+
+def test_the_bench_launches_our_side_at_scale_one():
+    script = """
+import sys
+from invisible_selenium.webdriver.firefox.webdriver import WebDriver
+def fake(self, options=None, **kwargs):
+    print(kwargs["pin"])
+WebDriver.__init__ = fake
+sys.path.insert(0, sys.argv[1])
+import plugin_ours
+from selenium import webdriver
+webdriver.Firefox()
+webdriver.Firefox(pin={"screen.dpr": 1.5})
+"""
+    bench = Path(__file__).resolve().parents[1] / "official_suite"
+    done = subprocess.run([sys.executable, "-c", script, str(bench)], capture_output=True, text=True, timeout=60)
+    assert done.stdout.split("\n")[:2] == [str({"screen.dpr": 1.0}), str({"screen.dpr": 1.5})], done.stderr
+
+ENGINE_GROUP = {"open": "yes", "class": "engine", "message": "assert 1 == 2", "source": "the engine", "fixed_by": "firefox-78"}
+
+
+def fixed_by(group, engine):
+    return judge.judge(STOCK, {("linux", "m::a"): "G"}, {"G": group}, ours(a=("failed", "assert 1 == 2")), [], release=True,
+                       engine=engine, hand={}, races={})
+
+
+def test_a_difference_a_newer_engine_ends_does_not_stop_a_release():
+    assert [r for r in fixed_by(ENGINE_GROUP, 77) if "linux" in r] == []
+
+
+def test_on_the_engine_that_ends_it_the_line_is_red():
+    assert any("fixed by firefox-78" in r for r in fixed_by(ENGINE_GROUP, 78))
+
+
+@pytest.mark.parametrize("change", [{"class": "1"}, {"message": "-"}, {"message": "."}, {"source": ""}, {"fixed_by": "78"}])
+def test_fixed_by_said_where_it_cannot_be_is_red_and_excuses_nothing(change):
+    reds = fixed_by({**ENGINE_GROUP, **change}, 77)
+    assert any("fixed_by takes" in r for r in reds) and any("still open" in r for r in reds)

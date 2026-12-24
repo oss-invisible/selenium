@@ -9,7 +9,10 @@ differs from <base>. `judge <reports> <out> [--stock] [--base <commit>] [--relea
 - a test of hand.py is listed, did not end, or one of its two proofs did not pass on both sides (it is not compared with stock);
 - with --stock, the fresh outcomes of stock are not those of stock.tsv (a test of STOCK_RACE in hand.py: its proof has to pass there);
 - against <base>, on the same commit of the suite, differences.tsv gained a line or stock.tsv lost a test;
-- the version of this package differs from <base> (or --release) and a line of differences.tsv belongs to a group still open.
+- the version of this package differs from <base> (or --release) and a line of differences.tsv belongs to a group still open;
+- a group says in `fixed_by` which newer engine does what only the engine can (`firefox-<n>`): an open group does not stop a release
+  then, and on that engine or a newer one its lines are red. `fixed_by` is taken only from a group of class `engine` with a
+  message and a source. The engine of a round is the first number of this package.
 """
 import csv
 import json
@@ -45,6 +48,24 @@ def read_differences(text: str) -> dict:
     return out
 
 
+FIXED_BY = re.compile(r"firefox-(\d+)")
+
+# Two failure messages with nothing in common: a `message` of groups.tsv that takes both names no failure.
+UNRELATED = ("zq 0", "AssertionError: kx")
+
+
+def engine_in_use() -> int:
+    return int(version_of((ROOT / "pyproject.toml").read_text(encoding="utf-8")).split(".")[0])
+
+
+def fixing_engine(group: dict):
+    """The engine that ends the difference of this group; None when the group does not say it, or says it where it cannot."""
+    said = FIXED_BY.fullmatch(group.get("fixed_by") or "")
+    message = group.get("message") or "-"
+    named = message != "-" and not all(re.search(message, sentence) for sentence in UNRELATED)
+    return int(said.group(1)) if said and group.get("class") == "engine" and named and group.get("source") else None
+
+
 def read_reports(root) -> tuple:
     """({(side, system): {test: (outcome, message)}}, the files that are broken)"""
     results, broken = {}, []
@@ -69,12 +90,18 @@ def read_outside(root) -> dict:
 
 
 def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND, races=STOCK_RACE,
-          error_races=STOCK_ERROR_RACE) -> list:
+          error_races=STOCK_ERROR_RACE, engine=None) -> list:
     reds = [f"broken: {line}" for line in broken]
+    reds += [f"group {name}: fixed_by takes class engine, a message that names the failure, a source and firefox-<n>"
+             for name, group in sorted(groups.items()) if group.get("fixed_by") and fixing_engine(group) is None]
+    engine = engine_in_use() if engine is None else engine
     for key, group in sorted(differences.items()):
+        fixer = fixing_engine(groups[group]) if group in groups else None
         if group not in groups:
             reds.append(f"{key}: group {group} is not in groups.tsv")
-        elif release and groups[group]["open"] == "yes":
+        elif fixer is not None and fixer <= engine:
+            reds.append(f"{key}: group {group} is fixed by firefox-{fixer} and the engine in use is firefox-{engine}: remove its line")
+        elif release and groups[group]["open"] == "yes" and fixer is None:
             reds.append(f"{key}: group {group} is still open, a release cannot carry it")
         if key not in stock:
             reds.append(f"{key}: listed in differences.tsv and not in stock.tsv")

@@ -267,7 +267,10 @@ def test_a_failed_test_keeps_its_message_when_its_teardown_fails_too():
 
 def test_the_bench_launches_our_side_at_scale_one():
     script = """
-import sys
+import sys, types
+# The two helpers the bench takes from the stock client, which is not installed here.
+for name in ("selenium.webdriver.common.utils", "selenium.webdriver.remote.server"):
+    sys.modules[name] = types.ModuleType(name)
 from invisible_selenium.webdriver.firefox.webdriver import WebDriver
 def fake(self, options=None, **kwargs):
     print(kwargs["pin"])

@@ -18,7 +18,7 @@ import re
 import subprocess
 import sys
 
-from hand import HAND, STOCK_RACE
+from hand import HAND, STOCK_ERROR_RACE, STOCK_RACE
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -68,7 +68,8 @@ def read_outside(root) -> dict:
     return found
 
 
-def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND, races=STOCK_RACE) -> list:
+def judge(stock, differences, groups, results, broken, fresh_stock=False, release=False, hand=HAND, races=STOCK_RACE,
+          error_races=STOCK_ERROR_RACE) -> list:
     reds = [f"broken: {line}" for line in broken]
     for key, group in sorted(differences.items()):
         if group not in groups:
@@ -115,7 +116,8 @@ def judge(stock, differences, groups, results, broken, fresh_stock=False, releas
                     proof = races[test]
                     if (stock.get((system, proof)), fresh.get(proof, ("missing",))[0]) != ("passed", "passed"):
                         reds.append(f"{system} {test}: its proof {proof} has to pass on stock")
-                elif was != now:
+                elif was != now and not (
+                        now == "failed" and test in error_races and re.fullmatch(error_races[test], fresh[test][1])):
                     reds.append(f"{system} {test}: stock.tsv says {was}, stock gave {now}")
     return reds
 

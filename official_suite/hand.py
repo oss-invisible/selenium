@@ -31,3 +31,14 @@ STOCK_RACE = {
     _WINDOW + "test_clicking_on_abutton_that_closes_an_open_window_does_not_cause_the_browser_to_hang[firefox]": _LATE,
     _WINDOW + "test_can_call_get_window_handles_after_closing_awindow[firefox]": _LATE,
 }
+
+#: Races of the stock client that are excused for one failure only: the fresh outcome of stock may differ from stock.tsv when its whole
+#: message is this one, and for no other; this package is compared as on any test. A line names the failure and the rounds that show it.
+#: test_continue_request: Firefox drops a request it holds blocked (favicon.ico, in all three failures), the callback of the test
+#: continues it all the same and the browser answers that the request is not there. 3 failures in 723 runs on windows, run
+#: 51555276443 (10 parts), each with this message and one refused request.
+STOCK_ERROR_RACE = {
+    "test.selenium.webdriver.common.bidi.network_tests::test_continue_request[firefox]": (
+        r"AssertionError: Exception raised when continuing request in handler callback assert 1 == 0 \+ +where 1 = "
+        r"len\(\[WebDriverException\('no such request: Blocked request with id [0-9a-f-]+ not found'\)\]\)"),
+}

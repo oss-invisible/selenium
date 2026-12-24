@@ -225,6 +225,28 @@ def test_a_test_that_races_on_stock_needs_its_proof_and_still_counts_here(proof,
                                                            races={"m::t": "p::late"}))
 
 
+_REFUSED = ("AssertionError: Exception raised when continuing request in handler callback assert 1 == 0 +  where 1 = "
+            "len([WebDriverException('no such request: Blocked request with id 56-55f88a7c-9940-4684-8c7b-fbd10aee99cf not found')])")
+
+
+@pytest.mark.parametrize("message,red", [
+    (_REFUSED, False),
+    (_REFUSED.replace("1 == 0", "2 == 0"), True),
+    (_REFUSED.replace("no such request", "invalid argument"), True),
+    (_REFUSED.replace("Exception raised when continuing request in handler callback", "Request not continued"), True),
+    ("AssertionError: Request not continued", True),
+])
+def test_stock_may_lose_a_race_with_its_one_failure_and_no_other(message, red):
+    test = next(iter(judge.STOCK_ERROR_RACE))
+    stock = {(system, test): "passed" for system in ("linux", "windows")}
+    results = {(side, system): {test: ("passed", "")} for side in ("ours", "stock") for system in ("linux", "windows")}
+    results[("stock", "windows")] = {test: ("failed", " ".join(message.split())[:300])}
+    assert bool(judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={}, races={})) is red
+    results[("stock", "windows")] = {test: ("passed", "")}
+    results[("ours", "windows")] = {test: ("failed", " ".join(_REFUSED.split()))}
+    assert any("not listed" in line for line in judge.judge(stock, {}, {}, results, [], fresh_stock=True, hand={}, races={}))
+
+
 def test_the_races_and_their_proofs_are_in_stock():
     stock = judge.read_stock((judge.HERE / "stock.tsv").read_text(encoding="utf-8"))
     text = (judge.HERE / "proofs" / "race_proof_tests.py").read_text(encoding="utf-8")

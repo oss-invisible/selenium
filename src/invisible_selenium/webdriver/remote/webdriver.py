@@ -34,6 +34,7 @@ from invisible_core.juggler.lifecycle import (NavigationError, NavigationInterru
                                               NavigationMark)
 from ...common import exceptions as exc
 from ..common.by import By
+from ..common.print_page_options import NO_PRINT
 from ..common.timeouts import Timeouts
 from ..support.relative_locator import FILTER_JS, RelativeBy
 from .switch_to import SwitchTo
@@ -1226,7 +1227,7 @@ class WebDriver:
 
     # ── the rest of Selenium's surface, refused by name ─────────────────────
     def print_page(self, print_options=None) -> str:
-        raise exc.UnknownMethodException("print_page is not supported")
+        raise exc.UnknownMethodException("print_page " + NO_PRINT)
 
     # ── Selenium's features this browser does not offer: refused by name ────
     script = _refused_property("driver.script", _BIDI)

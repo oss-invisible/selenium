@@ -18,6 +18,20 @@ class _Refuse(importlib.abc.MetaPathFinder):
         return None
 
 
+def at_scale_one():
+    """The stock side runs its browser at scale 1; a seed of ours may declare 1.25 or 1.5, drawn at each launch of the
+    suite. Both sides run at scale 1, or a verdict depends on the seed: at a scale that is not whole a window loses one
+    CSS pixel of the width asked (api_example_tests::test_change_window_size, F356). A pin of the caller stays."""
+    driver = importlib.import_module(OURS + ".webdriver.firefox.webdriver").WebDriver
+    launch = driver.__init__
+
+    def pinned(self, *args, **kwargs):
+        kwargs["pin"] = {"screen.dpr": 1.0, **(kwargs.get("pin") or {})}
+        launch(self, *args, **kwargs)
+
+    driver.__init__ = pinned
+
+
 def install():
     harness = {name: importlib.import_module(name) for name in HARNESS}
     for name in [n for n in sys.modules if n == UPSTREAM or n.startswith(UPSTREAM + ".")]:
@@ -33,6 +47,7 @@ def install():
         parent, _, leaf = name.rpartition(".")
         setattr(sys.modules[parent], leaf, module)
     sys.meta_path.insert(0, _Refuse())
+    at_scale_one()
 
 
 install()

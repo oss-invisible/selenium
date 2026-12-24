@@ -1,4 +1,4 @@
-group	class	open	message	reason	source
+group	class	open	message	reason	source	fixed_by
 F203-attrs	1	no	(command_executor|execute|install_addon|the chrome context) is not supported	there is no driver server, the browser takes no add-on from the client and runs no script of the client with chrome privileges	src/invisible_selenium/webdriver/firefox/webdriver.py and remote/webdriver.py
 F203-behaviour	1	no	-	a call ends differently than on the stock client: window size, errors that are not raised, scrolling, typing, shadow roots, clicks	src/invisible_selenium/webdriver/remote/webdriver.py, webelement.py
 F203-print	3	no	(print_page|PrintOptions) is not supported	the browser offers no PDF print to the client	src/invisible_selenium/webdriver/common/print_page_options.py and remote/webdriver.py
@@ -7,6 +7,6 @@ F203-bidi	3	no	(is not supported: WebDriver BiDi|has no module selenium\.webdriv
 F203-profile	3	no	FirefoxProfile is not supported	the profile is the one the seed declares	src/invisible_selenium/webdriver/firefox/firefox_profile.py
 F203-request	3	no	(driver\.request is not supported|has no module selenium\.webdriver\.common\.api_request_context)	driver.request is left out, as APIRequestContext in the Playwright wrapper	src/invisible_selenium/webdriver/remote/webdriver.py
 F203-move	3	no	moving the window is not supported	the window position is part of the screen geometry the profile declares	src/invisible_selenium/webdriver/remote/webdriver.py set_window_rect
-F250-window-size	1	yes	-	the window after set_window_size is not the size asked: the viewport of the client is that of a window that is not maximized; the correction is in the engine (F250)	the engine: the window geometry the profile declares
+F250-window-size	engine	yes	assert \d+ == \d+	the window after set_window_size is not the size asked: the viewport of the client is that of a window that is not maximized; only firefox-78 lets a maximized window follow the viewport	the engine: the window geometry the profile declares	firefox-78
 F203-click-close	1	no	-	a click that closes its own window ends in an error after 5 s: the engine waits for the event and leaves on a dialog, not on a closed page	juggler/protocol/PageHandler.js _awaitBounded
 F203z	-	no	-	cause not found yet	none

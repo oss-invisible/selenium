@@ -555,27 +555,28 @@ class WebElement(metaclass=ABCMeta):
                 "Element %s is not clickable at point (%d,%d) because another "
                 "element %s obscures it"
                 % (said["el"], said["x"], said["y"], said["over"]))
-        frame = self._page.lifecycle.frame(self._frame_id)
-        previous = frame.navigation if frame is not None else None
-        pressed = time.monotonic()
-        if said.get("option"):
-            if not said.get("disabled"):
-                self._choose_this_option()
-        else:
-            x, y = self._in_main_frame(said["x"], said["y"])
-            actions = self._page.actions
+        with _bridge.closing_own_window(self._page):
+            frame = self._page.lifecycle.frame(self._frame_id)
+            previous = frame.navigation if frame is not None else None
+            pressed = time.monotonic()
+            if said.get("option"):
+                if not said.get("disabled"):
+                    self._choose_this_option()
+            else:
+                x, y = self._in_main_frame(said["x"], said["y"])
+                actions = self._page.actions
 
-            def press():
-                # `Actions.click_at` in its two halves, to read the clock
-                # between the pointer's way there and the button going down.
-                nonlocal pressed
-                actions._approach_to_press((x, y))
-                pressed = time.monotonic()
-                actions._click_at_point((x, y))
+                def press():
+                    # `Actions.click_at` in its two halves, to read the clock
+                    # between the pointer's way there and the button going down.
+                    nonlocal pressed
+                    actions._approach_to_press((x, y))
+                    pressed = time.monotonic()
+                    actions._click_at_point((x, y))
 
-            self._engine(press)
-        self._parent._await_click_navigation(self._page, self._frame_id,
-                                             previous, pressed)
+                self._engine(press)
+            self._parent._await_click_navigation(self._page, self._frame_id,
+                                                 previous, pressed)
 
     def _in_main_frame(self, x: float, y: float):
         """A point of this element's frame, in the main frame's CSS pixels,
@@ -712,12 +713,13 @@ class WebElement(metaclass=ABCMeta):
         if said != "ok":
             raise exc.ElementNotInteractableException(
                 "Element %s is not reachable by keyboard" % said)
-        try:
-            _bridge.type_keys(self._page.actions, text, sticky=True)
-        except exc.WebDriverException:
-            raise
-        except Exception as e:
-            raise _bridge.translate(e) from None
+        with _bridge.closing_own_window(self._page):
+            try:
+                _bridge.type_keys(self._page.actions, text, sticky=True)
+            except exc.WebDriverException:
+                raise
+            except Exception as e:
+                raise _bridge.translate(e) from None
 
     # ── screenshots ─────────────────────────────────────────────────────────
     @property

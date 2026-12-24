@@ -16,12 +16,13 @@ side, never by running a serializer the page can observe.
 """
 from __future__ import annotations
 
+import contextlib
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from invisible_core.juggler.connection import ProtocolError, TargetClosedError
 from invisible_core.juggler.injected import (
-    UTILITY_WORLD, ContextDestroyed, EvaluationError)
+    UTILITY_WORLD, ContextDestroyed, EvaluationError, FrameDetached)
 from .common import exceptions as exc
 
 # ── locators ────────────────────────────────────────────────────────────────
@@ -35,6 +36,9 @@ def css_for(by: str, value: str) -> Tuple[str, str]:
     if by == "name":
         return "css selector", '[name="%s"]' % value
     if by == "class name":
+        if value and any(c.isspace() for c in value.strip()):
+            raise exc.InvalidSelectorException(
+                "Compound class names are not allowed.")
         return "css selector", ".%s" % value
     if by == "tag name":
         return "css selector", value
@@ -246,7 +250,13 @@ def translate(error: BaseException) -> BaseException:
     if isinstance(error, exc.WebDriverException):
         return error
     text = str(error)
+    if SCRIPT_TIMED_OUT in text:
+        return exc.TimeoutException(text)
     if isinstance(error, TargetClosedError):
+        return exc.NoSuchWindowException(
+            "Browsing context has been discarded: %s" % text)
+    if isinstance(error, FrameDetached):
+        # Marionette's `assert.open` on the current browsing context.
         return exc.NoSuchWindowException(
             "Browsing context has been discarded: %s" % text)
     if isinstance(error, ContextDestroyed) or \
@@ -272,6 +282,31 @@ def translate(error: BaseException) -> BaseException:
     return exc.WebDriverException("%s: %s" % (type(error).__name__, text))
 
 
+@contextlib.contextmanager
+def translating():
+    """The one boundary for an engine call that nothing else translates: a
+    failure of the engine leaves it as Selenium's exception. A context manager
+    or a decorator. `Interrupted` is not a failure and passes, as Selenium's
+    exceptions and Python's own do."""
+    try:
+        yield
+    except (ProtocolError, TargetClosedError, ContextDestroyed, FrameDetached,
+            EvaluationError, TimeoutError) as e:
+        raise translate(e) from None
+
+
+def release_all(page, frame_id: str, oids: List[str]) -> None:
+    """Gives back objects a command no longer needs. A frame or a document
+    that went took them with it, and must not replace the command's own
+    outcome."""
+    if not oids:
+        return
+    with contextlib.suppress(FrameDetached, TargetClosedError, ContextDestroyed):
+        ctx = page.injected.context_id(frame_id)
+        for oid in oids:
+            page.injected.release(ctx, oid)
+
+
 # ── script values ───────────────────────────────────────────────────────────
 #: How deep a returned object is walked before it is called cyclic. A real
 #: cycle never ends; nothing a script means to return is this deep.
@@ -290,7 +325,9 @@ class Marshal:
         self.page = page
         self.frame_id = frame_id
         self.inj = page.injected
-        self.ctx = self.inj.caller_context(frame_id)
+        # The frame can leave between `_frame_id()`'s check and here.
+        with translating():
+            self.ctx = self.inj.caller_context(frame_id)
         self._owned: List[str] = []
 
     # arguments ────────────────────────────────────────────────────────────
@@ -310,12 +347,13 @@ class Marshal:
     def arguments(self, values) -> Tuple[List[dict], bool]:
         """Protocol arguments, and whether any element sits INSIDE a list or a
         dict (which needs the placeholder path)."""
+        from .webdriver.remote.shadowroot import ShadowRoot
         from .webdriver.remote.webelement import WebElement
 
         nested: List[Any] = []
 
         def plain(v, top):
-            if isinstance(v, WebElement):
+            if isinstance(v, (WebElement, ShadowRoot)):
                 if top:
                     return {"objectId": self._element_into_page(v)}
                 nested.append(v)
@@ -324,6 +362,10 @@ class Marshal:
                 return [plain(x, False) for x in v]
             if isinstance(v, dict):
                 return {str(k): plain(x, False) for k, x in v.items()}
+            if v is not None and not isinstance(v, (str, int, float)):
+                # What Selenium's `json.dumps` of the command says.
+                raise TypeError("Object of type %s is not JSON serializable"
+                                % type(v).__name__)
             return v
 
         args = []
@@ -357,10 +399,17 @@ class Marshal:
         if subtype == "null":
             return None
         if subtype == "node":
+            is_shadow_root = self.inj.call_raw(
+                self.ctx, "(n) => n.nodeType === 11 && !!n.host",
+                [{"objectId": oid}]).get("value")
             adopted = self.inj.adopt(self.frame_id, oid)
             if not adopted:
                 raise exc.StaleElementReferenceException(
                     "The script returned a node that could not be carried back")
+            if is_shadow_root:
+                from .webdriver.remote.shadowroot import ShadowRoot
+                return ShadowRoot(self.driver, self.page, self.frame_id,
+                                  adopted)
             return WebElement(self.driver, self.page, self.frame_id, adopted)
         if kind == "function":
             return {}
@@ -403,7 +452,23 @@ class Marshal:
         self._owned.clear()
 
 
-def script_declaration(body: str, nested: bool, *, is_async: bool) -> str:
+#: What the rejection of `script_declaration`'s own timer says, so that
+#: `translate` knows it. It never reaches the page.
+SCRIPT_TIMED_OUT = "invisible_selenium: the script timeout passed"
+
+#: ⛔ THE SCRIPT TIMEOUT IS COUNTED IN THE PAGE, as Marionette counts it, so a
+#: loaded machine does not make a late reply a `TimeoutException`. NOT with
+#: `setTimeout`: it takes the next number of the window's timer ids, which the
+#: page reads from its own next one, while Marionette's timer is the browser's.
+#: `AbortSignal.timeout` takes none (`TimeoutManager::GetTimeoutId`). Every name
+#: resolves in the caller's world to the standard one, whatever the page put
+#: there.
+_EXPIRY = ("new Promise((__n, __j) => AbortSignal.timeout(%%d).addEventListener("
+           "'abort', () => __j(new Error('%s'))))" % SCRIPT_TIMED_OUT)
+
+
+def script_declaration(body: str, nested: bool, *, is_async: bool,
+                       timeout_ms: int = 30000) -> str:
     """The function the page runs for `execute_script`/`execute_async_script`.
 
     ⛔ THE BODY IS THE CALLER'S AND NOTHING ELSE RUNS IN THE PAGE when the
@@ -418,8 +483,12 @@ def script_declaration(body: str, nested: bool, *, is_async: bool) -> str:
     if is_async:
         # The callback Selenium appends as the last argument. Index assignment
         # rather than `push`: no method of the page's Array.prototype is called.
-        call = ("function(...__a) { return new Promise((__r) => {"
-                " __a[__a.length] = __r; (%s).apply(this, __a); }); }" % inner)
+        # The timer is armed before the script runs, and the script's own
+        # promise comes first in the race: what settled in time wins.
+        call = ("function(...__a) { const __x = %s;"
+                " return Promise.race([new Promise((__r) => {"
+                " __a[__a.length] = __r; (%s).apply(this, __a); }), __x]); }"
+                % (_EXPIRY % timeout_ms, inner))
         if not nested:
             return call
         target = "(%s)" % call

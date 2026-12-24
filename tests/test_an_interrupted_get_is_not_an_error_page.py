@@ -15,13 +15,15 @@ geckodriver's "Reached error page".
 """
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
 from invisible_core.juggler.injected import ContextDestroyed
 from invisible_core.juggler.lifecycle import (NavigationError, NavigationInterrupted,
-                                              NavigationMark)
+                                              Lifecycle, NavigationMark)
 from invisible_selenium.common import exceptions as exc
 from invisible_selenium.webdriver.remote.webdriver import WebDriver
 
@@ -41,6 +43,7 @@ def _driver(raised, waited):
         injected=SimpleNamespace(evaluate=lambda *a, **k: 0),
         lifecycle=SimpleNamespace(
             goto=goto, wait_for_new_navigation=wait_for_new_navigation,
+            frame=lambda fid: None,
             mark=lambda fid: NavigationMark("nav-2", 0, 0)))
     driver = object.__new__(WebDriver)
     driver._check_alert = lambda: None
@@ -88,6 +91,9 @@ class _LateLifecycle:
             self.navigation = "nav-2"
         self.late = None
 
+    def frame(self, frame_id):
+        return None
+
     def mark(self, frame_id):
         return NavigationMark(self.navigation, self.same_document, 0)
 
@@ -134,13 +140,13 @@ def test_a_get_the_page_stopped_times_out_whenever_its_cause_is_told(late):
 
 def test_a_click_waits_for_the_document_told_after_the_stop():
     driver, page, life = _late_driver("location.replace")
-    driver._await_click_navigation(page, "main", None)
+    driver._await_click_navigation(page, "main", None, time.monotonic())
     assert life.states_waited == ["load"]
 
 
 def test_a_click_the_page_stopped_waits_for_nothing():
     driver, page, life = _late_driver(None)
-    driver._await_click_navigation(page, "main", None)
+    driver._await_click_navigation(page, "main", None, time.monotonic())
     assert life.states_waited == []
 
 
@@ -156,5 +162,48 @@ def test_time_running_out_while_the_pages_world_changes_is_the_timeout(road):
         if road == "get":
             driver.get("http://a/next")
         else:
-            driver._await_click_navigation(page, "main", None)
+            driver._await_click_navigation(page, "main", None, time.monotonic())
     assert e.value.msg == "Navigation timed out after 5000 ms"
+
+
+def test_ours_that_starts_after_the_old_pages_navigation_committed_is_waited():
+    """The old page's `window.location` commits after our command and before
+    ours starts, then ours loads: `get` returns on it. The real Lifecycle of
+    the core, fed the engine's events."""
+    connection = MagicMock()
+    connection.delivered = 1
+    connection.ends_waits.return_value = False
+    life = Lifecycle(connection, "session")
+
+    def say(method, **params):
+        connection.delivered += 1
+        life._on_event(method, dict(params, frameId="main"))
+
+    say("Page.navigationStarted", navigationId="theirs")
+
+    def send_placed(*a, **k):
+        after = connection.delivered
+        say("Page.navigationCommitted", navigationId="theirs",
+            url="http://a/theirs")
+        return {"navigationId": "ours"}, after
+
+    connection.send_placed.side_effect = send_placed
+    told = []
+
+    def round_trip(*a, **k):
+        if not told:
+            told.append(True)
+            say("Page.navigationStarted", navigationId="ours")
+            say("Page.navigationCommitted", navigationId="ours",
+                url="http://a/ours")
+            say("Page.eventFired", name="load")
+
+    page = SimpleNamespace(main_frame_id="main", lifecycle=life,
+                           injected=SimpleNamespace(evaluate=round_trip))
+    driver = object.__new__(WebDriver)
+    driver._check_alert = lambda: None
+    driver._current_page = lambda: page
+    driver._timeouts = SimpleNamespace(page_load=1, _page_load=1000)
+    driver._page_load_strategy = "normal"
+    assert driver.get("http://a/ours") is None
+    assert told and life.frame("main").url == "http://a/ours"

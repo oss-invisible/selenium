@@ -14,6 +14,8 @@ work unchanged, and adds invisible_playwright's keyword arguments after them.
 """
 from __future__ import annotations
 
+import base64
+import contextlib
 import time
 import warnings
 from pathlib import Path
@@ -25,11 +27,12 @@ from invisible_core import SessionLocale, persona_cookies, prepare_session_geo
 from invisible_core._fpforge import Profile, generate_profile
 from invisible_core.persona_file import pin_of_profile
 
-from ... import _session
+from ... import _bridge, _session
 from ..._engine import assert_wire_version, resolve_executable
 from ..._humanize import ENGINE_BINARY, resolve_cursor_engine
 from invisible_core.juggler.instance import launch as launch_engine
-from ..._reaper import SessionToken, guard_for
+from invisible_core.process import reap_session
+from ..._reaper import SessionToken
 from ...common import exceptions as exc
 from ..remote.webdriver import WebDriver as RemoteWebDriver
 from .options import Options
@@ -43,6 +46,31 @@ def _motion_available() -> bool:
     except Exception:
         return False
     return True
+
+
+#: The capabilities of `Options` that reach the browser.
+_CAPABILITIES = frozenset((
+    "browserName", "pageLoadStrategy", "acceptInsecureCerts", "timeouts",
+    "unhandledPromptBehavior", Options.KEY))
+
+#: The two prompt behaviours `_check_alert` carries out.
+_PROMPT_BEHAVIORS = ("dismiss and notify", "ignore")
+
+
+def _refuse_what_does_not_reach_the_browser(options) -> None:
+    """A capability the launch would drop is refused, never ignored."""
+    if options.proxy is not None:
+        raise exc.InvalidArgumentException(
+            "Options.proxy is not supported: pass proxy= to webdriver.Firefox")
+    for name in options.to_capabilities():
+        if name not in _CAPABILITIES:
+            raise exc.InvalidArgumentException(
+                "the capability %s is not supported" % name)
+    behavior = options.unhandled_prompt_behavior
+    if behavior is not None and behavior not in _PROMPT_BEHAVIORS:
+        raise exc.InvalidArgumentException(
+            "the capability unhandledPromptBehavior is not supported with "
+            "the value %r" % (behavior,))
 
 
 class WebDriver(_session.CommonLaunch, RemoteWebDriver):
@@ -101,7 +129,17 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         extra_args = list(extra_args or [])
         extra_prefs = dict(extra_prefs or {})
         if options is not None:
+            _refuse_what_does_not_reach_the_browser(options)
             self._page_load_strategy = options.page_load_strategy
+            if options.unhandled_prompt_behavior is not None:
+                self._prompt_behavior = options.unhandled_prompt_behavior
+            # geckodriver refuses anything but a boolean; a truthy string
+            # silently read as False or True is what this must not do.
+            if not isinstance(options.accept_insecure_certs, bool):
+                raise exc.InvalidArgumentException(
+                    "acceptInsecureCerts must be a boolean, not %r"
+                    % (options.accept_insecure_certs,))
+            self._accept_insecure_certs = options.accept_insecure_certs
             for arg in options.arguments:
                 if arg in ("-headless", "--headless"):
                     headless = True
@@ -142,7 +180,6 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         self._profile: Profile = generate_profile(self.seed, pin=self._pin)
         self._virtual_display: Any = None
         self._session_token = SessionToken()
-        self._lifetime_guard = guard_for()
         #: The exit the launch measured (the core's `Exit`) and the position
         #: declared from it.
         self._exit: Any = None
@@ -156,6 +193,12 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         except BaseException:
             self._teardown()
             raise
+
+        # The session timeouts of the options, in milliseconds as W3C has them.
+        for name, value in ((options.timeouts if options is not None else None)
+                            or {}).items():
+            {"implicit": self.implicitly_wait, "script": self.set_script_timeout,
+             "pageLoad": self.set_page_load_timeout}[name](value / 1000)
 
     # ── the launch ──────────────────────────────────────────────────────────
     def _launch(self) -> None:
@@ -196,7 +239,6 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
         # Free post-launch wire check: the version comes from the engine
         # itself, so a hand-edited application.ini cannot pass it.
         assert_wire_version(browser)
-        self._bind_process_tree()
 
         context_options = self._default_context_options()
         if self._profile_dir is not None:
@@ -234,6 +276,62 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
 
     def _before_new_page(self) -> None:
         self._assert_uscita_invariata()
+
+    # ── Firefox's own attributes of Selenium's driver ───────────────────────
+    CONTEXT_CHROME = "chrome"
+    CONTEXT_CONTENT = "content"
+
+    def set_context(self, context) -> None:
+        """Only the content context: the browser runs no script of the client
+        with the privileges of its own interface."""
+        if context != self.CONTEXT_CONTENT:
+            raise exc.UnknownMethodException("the chrome context is not supported")
+
+    @contextlib.contextmanager
+    def context(self, context):
+        self.set_context(context)
+        yield
+
+    def install_addon(self, path, temporary=False) -> str:
+        raise exc.UnknownMethodException(
+            "install_addon is not supported: the browser takes no add-on from the client")
+
+    def uninstall_addon(self, identifier) -> None:
+        raise exc.UnknownMethodException(
+            "uninstall_addon is not supported: the browser takes no add-on from the client")
+
+    @_bridge.translating()
+    def get_full_page_screenshot_as_base64(self) -> str:
+        """A screenshot of the whole top-level document, as a base64 PNG.
+
+        The rectangle is Marionette's for a full screenshot; the engine draws it
+        as it is: the window is not resized and nothing scrolls."""
+        self._check_alert()
+        page = self._current_page()
+        box = page.injected.evaluate(
+            page.main_frame_id,
+            "({x: 0, y: 0, width: document.documentElement.scrollWidth,"
+            " height: document.documentElement.scrollHeight})")
+        return self._screenshot_clip(page, box)
+
+    def get_full_page_screenshot_as_png(self) -> bytes:
+        return base64.b64decode(self.get_full_page_screenshot_as_base64().encode("ascii"))
+
+    def get_full_page_screenshot_as_file(self, filename) -> bool:
+        if not str(filename).lower().endswith(".png"):
+            warnings.warn("name used for saved screenshot does not match file "
+                          "type. It should end with a `.png` extension",
+                          UserWarning, stacklevel=2)
+        png = self.get_full_page_screenshot_as_png()
+        try:
+            with open(filename, "wb") as f:
+                f.write(png)
+        except OSError:
+            return False
+        return True
+
+    def save_full_page_screenshot(self, filename) -> bool:
+        return self.get_full_page_screenshot_as_file(filename)
 
     # ── the egress guard, from invisible_playwright's launcher ──────────────
     #: At most how often the egress is rechecked: the check costs one request
@@ -301,7 +399,7 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
             self._virtual_display = None
         if self._session_token:
             try:
-                self._lifetime_guard.reap(self._session_token)
+                reap_session(self._session_token)
             except Exception:
                 pass
             self._session_token = SessionToken()

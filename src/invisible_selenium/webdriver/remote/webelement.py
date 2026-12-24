@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import base64
 import os
+import time
+from abc import ABCMeta
 from typing import Any, Dict, List, Optional
 
 from invisible_core.juggler.connection import Interrupted, ProtocolError
@@ -164,6 +166,11 @@ _CLEAR_CHECKS = _with_dom("""
   return el.validity.valid && empty ? 'empty' : 'clear';
 """)
 
+#: The element scrolled to the middle of its view, which `submit` asks for when
+#: the click found its button covered at the edge.
+_CENTRE = ("(el) => el.scrollIntoView("
+           "{behavior: 'instant', block: 'center', inline: 'center'})")
+
 #: Marionette's `isElementEnabled` for an element of a web page
 #: (interaction.sys.mjs, `dom.isEnabled`): never in an XML document, otherwise
 #: not `disabled`. Until 0.4.0 this was the engine's Playwright idea of enabled,
@@ -217,7 +224,15 @@ _GET_ATTRIBUTE_JS = """(el, name, booleans, aliases) => {
 }"""
 
 
-class WebElement:
+
+def _typing(values) -> str:
+    """The characters `send_keys` types, as Selenium's `keys_to_typing`
+    flattens its arguments: a list of keys is its keys, not its repr."""
+    return "".join(str(v) if isinstance(v, (str, int, float)) else _typing(v)
+                   for v in values)
+
+
+class WebElement(metaclass=ABCMeta):
     """Represents a DOM element. Same methods and properties as Selenium's."""
 
     def __init__(self, parent, page, frame_id: str, oid: str) -> None:
@@ -365,7 +380,9 @@ class WebElement:
                               remote["objectId"])
         if "objectId" in remote:
             try:
-                return self._page.injected.by_value(self._ctx, remote["objectId"])
+                with _bridge.translating():
+                    return self._page.injected.by_value(self._ctx,
+                                                        remote["objectId"])
             finally:
                 self._page.injected.release(self._ctx, remote["objectId"])
         return remote.get("value")
@@ -398,6 +415,7 @@ class WebElement:
         (`_IS_ENABLED`)."""
         return bool(self._call(_IS_ENABLED))
 
+    @_bridge.translating()
     def is_displayed(self) -> bool:
         """Whether the element is visible to a user, by Selenium's own rule:
         the isDisplayed atom (`_atom`), which Selenium's client runs as a
@@ -415,7 +433,9 @@ class WebElement:
         where a page that replaced `getComputedStyle` counts every call: 690
         on the bench page of 2026-10-13, where this counts 0, with the same 48
         answers."""
-        self._check_alive()
+        # A node that left the document is stale, as Marionette's
+        # `getKnownElement` answers it: the engine's atom does not ask.
+        self._call("(el) => 0")
         try:
             return self._page.send("Page.elementAtom", {
                 "frameId": self._frame_id, "objectId": self._oid,
@@ -456,15 +476,10 @@ class WebElement:
     @property
     def location_once_scrolled_into_view(self) -> dict:
         """Scrolls the element into view, then answers where it is on screen."""
-        self._check_alive()
-        try:
-            self._page.injected.scroll_into_view(self._frame_id, self._oid)
-            box = self._page.injected.bounding_box(self._frame_id, self._oid)
-        except Exception as e:
-            raise _bridge.translate(e) from None
-        if box is None:
-            return {"x": 0, "y": 0}
-        return {"x": round(box["x"]), "y": round(box["y"])}
+        at = self._call(
+            "(el) => { el.scrollIntoView(true);"
+            " const r = el.getBoundingClientRect(); return {x: r.x, y: r.y}; }")
+        return {"x": round(at["x"]), "y": round(at["y"])}
 
     def value_of_css_property(self, property_name) -> str:
         """The value of a CSS property, as computed."""
@@ -486,6 +501,7 @@ class WebElement:
             "(el) => el.getAttribute('role') || (el.localName || '')")
 
     @property
+    @_bridge.translating()
     def shadow_root(self):
         """The element's shadow root, open or closed, as Marionette's
         `getShadowRoot` answers it (`openOrClosedShadowRoot`): the utility
@@ -541,13 +557,25 @@ class WebElement:
                 % (said["el"], said["x"], said["y"], said["over"]))
         frame = self._page.lifecycle.frame(self._frame_id)
         previous = frame.navigation if frame is not None else None
+        pressed = time.monotonic()
         if said.get("option"):
             if not said.get("disabled"):
                 self._choose_this_option()
         else:
             x, y = self._in_main_frame(said["x"], said["y"])
-            self._engine(self._page.actions.click_at, x, y)
-        self._parent._await_click_navigation(self._page, self._frame_id, previous)
+            actions = self._page.actions
+
+            def press():
+                # `Actions.click_at` in its two halves, to read the clock
+                # between the pointer's way there and the button going down.
+                nonlocal pressed
+                actions._approach_to_press((x, y))
+                pressed = time.monotonic()
+                actions._click_at_point((x, y))
+
+            self._engine(press)
+        self._parent._await_click_navigation(self._page, self._frame_id,
+                                             previous, pressed)
 
     def _in_main_frame(self, x: float, y: float):
         """A point of this element's frame, in the main frame's CSS pixels,
@@ -561,6 +589,7 @@ class WebElement:
             raise _bridge.translate(e) from None
         return x + origin["x"], y + origin["y"]
 
+    @_bridge.translating()
     def _choose_this_option(self) -> None:
         info = self._call(
             "(el) => { const s = el.closest('select'); if (!s) return null;"
@@ -583,6 +612,7 @@ class WebElement:
                      frame_id=self._frame_id, element_id=select["objectId"],
                      timeout=self._parent._action_timeout(), once=True, force=True)
 
+    @_bridge.translating()
     def submit(self) -> None:
         """Submits a form.
 
@@ -591,6 +621,13 @@ class WebElement:
         which is how a person submits a form without a button. A submission
         started by `form.submit()` fires no submit event at all and one from
         `requestSubmit()` is not something a hand produces.
+
+        ⛔ A COVERED BUTTON IS SCROLLED TO THE CENTRE AND CLICKED THERE. The
+        click's own scroll leaves the button at the bottom edge (block 'end'),
+        where a bar fixed there or a horizontal scrollbar covers it, while
+        Selenium's script submits the form anyway. The engine's scroll command
+        moves nothing here, since it counts such a button as in view. A button
+        covered at the centre too is refused, as a click is.
         """
         # Selenium's submit is a script, and a script meets an open dialog
         # first (dismissed and raised), as every command here does.
@@ -606,8 +643,13 @@ class WebElement:
             raise exc.NoSuchElementException(
                 "To submit an element, it must be nested inside a form element")
         if "objectId" in found:
-            WebElement(self._parent, self._page, self._frame_id,
-                       found["objectId"]).click()
+            button = WebElement(self._parent, self._page, self._frame_id,
+                                found["objectId"])
+            try:
+                button.click()
+            except exc.ElementClickInterceptedException:
+                button._call(_CENTRE)
+                button.click()
             return
         self._act("press", "Enter")
 
@@ -651,7 +693,7 @@ class WebElement:
         with the session's rhythm; `Keys` modifiers stay down until they are
         sent again, until `Keys.NULL`, or until the end of the call.
         """
-        text = "".join(str(v) for v in value)
+        text = _typing(value)
         kind = self._call("(el) => ((el.localName || '') === 'input') ?"
                           " (el.type || '').toLowerCase() : null")
         if kind == "file":

@@ -2,6 +2,65 @@
 
 ## [Unreleased]
 
+### Added
+- `webdriver.common.proxy.Proxy` and `ProxyType`, `webdriver.common.options.
+  ArgOptions`, and with them `set_capability`, `timeouts` and the other
+  attributes of Selenium's Options. An option that cannot reach the browser is
+  refused by name when the driver starts, `Options.proxy` among them (pass
+  `proxy=` to `webdriver.Firefox`); before, assigning it was silently ignored.
+- What is not offered is refused by name: the WebDriver BiDi modules of the
+  driver, virtual authenticators, `driver.request` and `FirefoxProfile`.
+- Pinned scripts: `pin_script`, `unpin`, `get_pinned_scripts` and `ScriptKey`.
+- `ActionBuilder` and the low-level actions: `PointerInput`, `KeyInput`,
+  `WheelInput`, `PointerActions`, `KeyActions`, `WheelActions`,
+  `ActionChains.w3c_actions`, and `EventFiringWebDriver` with
+  `AbstractEventListener`. Actions run tick by tick as in WebDriver; the
+  pointer still travels along a drawn path and keys keep their typing rhythm.
+  Touch and pen pointers, and pen properties on a mouse, are refused by name:
+  the browser declares a mouse.
+- `selenium.webdriver.support.color`: `Color` and `Colors`.
+- Full page screenshots: `get_full_page_screenshot_as_base64`, `_as_png`,
+  `_as_file` and `save_full_page_screenshot`.
+- `install_addon`, `uninstall_addon`, the chrome context, `execute` and
+  `command_executor` are refused by name.
+- `locate_with` and the relative locators (`above`, `below`, `to_left_of`,
+  `to_right_of`, `near` and the `straight_*` forms) in `find_element` and
+  `find_elements`. The geometry runs in the client's isolated world: the page
+  sees no script of it.
+
+### Fixed
+- A frame, document or window that goes while a command is reading it is
+  reported with Selenium's exceptions (`NoSuchWindowException`,
+  `StaleElementReferenceException`), never with an error of the engine, and
+  releasing what the command held no longer replaces its outcome.
+- The script timeout of `execute_async_script` is counted in the page, as on
+  the stock client: a callback after it raises `TimeoutException`.
+
+- As on the stock client: a stale element's `text` and `is_displayed` raise,
+  `location_once_scrolled_into_view` scrolls with `scrollIntoView(true)`, a
+  navigation under `execute_async_script` raises, an argument that cannot be
+  sent is a `TypeError`, a shadow root returned by a script is a `ShadowRoot`,
+  a compound class name is refused, `send_keys` takes a list of keys, and
+  `set_window_rect` refuses empty values and, by name, any `x` or `y`.
+- `Options.accept_insecure_certs = True` now reaches the browser: a server with
+  a self-signed or otherwise invalid certificate is loaded, and the
+  capabilities say True. It was accepted and ignored. The default stays False,
+  unlike Selenium's Firefox options, which accept such certificates unless told
+  otherwise.
+- `element.submit()` works when the form's button is covered at the edge of the
+  view (a bar fixed at the bottom, a horizontal scrollbar): the button is
+  scrolled to the centre and clicked there. It used to raise
+  `ElementClickInterceptedException` where Selenium submits.
+- A click that navigates now honours the page load timeout from the moment
+  the button goes down, as Selenium with geckodriver does.
+- On Windows a launch no longer makes a job object of its own and no longer
+  scans every process of the machine for the engine: the core already starts the
+  engine inside a job, and that job ends its processes when the client dies.
+  Before, every closed launch left one job handle open in the client. The call
+  that was removed took a median of 1.26 s on a Windows runner; the launch as a
+  whole measured the same with and without it (10 launches each, median 3.71 s
+  and 3.75 s).
+
 ## [77.12.0] - 2026-12-22
 
 The version number now says which engine it drives: the first number is the

@@ -26,6 +26,7 @@ import uuid
 import warnings
 from typing import Any, Dict, List, Optional
 
+from .script_key import ScriptKey
 from ... import _bridge, _serde
 from invisible_core.juggler.connection import Interrupted
 from invisible_core.juggler.injected import ContextDestroyed
@@ -34,6 +35,7 @@ from invisible_core.juggler.lifecycle import (NavigationError, NavigationInterru
 from ...common import exceptions as exc
 from ..common.by import By
 from ..common.timeouts import Timeouts
+from ..support.relative_locator import FILTER_JS, RelativeBy
 from .switch_to import SwitchTo
 from .webelement import WebElement
 
@@ -62,6 +64,20 @@ _CLICK_UNLOAD_WINDOW = 0.05
 _CLICK_UNLOAD_TIMEOUT = 5.0
 
 
+_BIDI = "WebDriver BiDi is not offered"
+_AUTHN = "WebAuthn virtual authenticators are not offered"
+
+
+def _refused_method(name: str, why: str):
+    def refuse(self, *args, **kwargs):
+        raise exc.UnknownMethodException("%s is not supported: %s" % (name, why))
+    return refuse
+
+
+def _refused_property(name: str, why: str) -> property:
+    return property(_refused_method(name, why))
+
+
 class WebDriver:
     """Same methods and properties as `selenium.webdriver.remote.webdriver.WebDriver`.
 
@@ -73,6 +89,10 @@ class WebDriver:
     #: Selenium's page load strategy, a key of `_LOAD_STATE`: the constructor
     #: takes it from `Options.page_load_strategy`, which refuses any other.
     _page_load_strategy = "normal"
+    #: `Options.accept_insecure_certs`. False unless asked for, as a Firefox a
+    #: person installed: an invalid certificate is an error page.
+    _accept_insecure_certs = False
+    _prompt_behavior = "dismiss and notify"
 
     def _attach(self, browser, context) -> None:
         self._browser = browser
@@ -81,6 +101,8 @@ class WebDriver:
         self._page = None
         self._frame: Optional[str] = None
         self._timeouts = Timeouts(implicit_wait=0, page_load=300, script=30)
+        #: Scripts kept by `pin_script`, by the id of their key.
+        self.pinned_scripts: dict = {}
         self._dialogs: Dict[str, dict] = {}
         self._dialogs_lock = threading.Lock()
         self._watched: set = set()
@@ -89,13 +111,13 @@ class WebDriver:
         self.caps = {"browserName": "firefox",
                      "browserVersion": (browser.version or "").split("/")[-1],
                      "platformName": _platform_name(),
-                     "acceptInsecureCerts": False,
+                     "acceptInsecureCerts": self._accept_insecure_certs,
                      "pageLoadStrategy": self._page_load_strategy,
                      # Every field, as geckodriver answers it: `_to_json`
                      # leaves out the zero ones, which is for SETTING.
                      "timeouts": {"implicit": 0, "pageLoad": 300000,
                                   "script": 30000},
-                     "unhandledPromptBehavior": "dismiss and notify"}
+                     "unhandledPromptBehavior": self._prompt_behavior}
 
     # ── session ─────────────────────────────────────────────────────────────
     @property
@@ -202,6 +224,12 @@ class WebDriver:
         dialog = self._pending_dialog(page)
         if dialog is None:
             return
+        if self._prompt_behavior == "ignore":
+            # The dialog stays open for the client, and the command says so.
+            raise exc.UnexpectedAlertPresentException(
+                alert_text=dialog.get("message") or "",
+                msg='Unexpected %s dialog detected. Performed handler "ignore"'
+                    % (dialog.get("type") or "alert"))
         self._dialog_answered(page)
         try:
             page.send("Page.handleDialog",
@@ -255,6 +283,7 @@ class WebDriver:
         except Exception:
             pass
 
+    @_bridge.translating()
     def _window_named(self, name: str, targets: List[str]) -> str:
         """The window whose `window.name` is `name`: what the Selenium client
         looks for when no handle matches (`switch_to.py` `_w3c_window`),
@@ -421,6 +450,13 @@ class WebDriver:
         would run to the timeout. Any document after it ends the wait, as
         Marionette's listener follows one.
 
+        ⛔ OURS IS NOT ALWAYS GONE. A navigation the old page had already sent
+        (`window.location` from a script) may commit after our command and
+        before ours starts: the engine's rule calls ours interrupted, and ours
+        then loads all the same. While ours is the frame's current navigation
+        and was not aborted, its own load ends the wait; a later one would
+        never come.
+
         ⛔ AND THE SAME-DOCUMENT COUNT IS READ AFTER A ROUND TRIP TO THE PAGE
         (`_mark_after_a_stop`): a `document.open()` moves it, and read before
         that change has been reported it would end the wait at once."""
@@ -435,9 +471,19 @@ class WebDriver:
                 now = self._mark_after_a_stop(page, page.main_frame_id, left())
                 since = NavigationMark(stopped, now.same_document,
                                        now.interruptions)
+                state = _LOAD_STATE[self._page_load_strategy]
+                frame = page.lifecycle.frame(page.main_frame_id)
+                if (stopped is not None and frame is not None
+                        and frame.navigation == stopped
+                        and stopped not in frame.aborted):
+                    if state is not None:
+                        page.lifecycle.wait_for_state(
+                            page.main_frame_id, state, navigation=stopped,
+                            timeout=left(), began=now.interruptions,
+                            replaced="follow")
+                    return
                 page.lifecycle.wait_for_new_navigation(
-                    page.main_frame_id, since,
-                    _LOAD_STATE[self._page_load_strategy], timeout=left(),
+                    page.main_frame_id, since, state, timeout=left(),
                     replaced="follow")
                 return
             except NavigationError as e:
@@ -475,7 +521,8 @@ class WebDriver:
             "Navigation timed out after %d ms" % self._timeouts._page_load)
 
     def _await_click_navigation(self, page, frame_id: str,
-                                previous: Optional[str]) -> None:
+                                previous: Optional[str],
+                                pressed: float) -> None:
         """What Marionette does after an element click: if the click starts to
         unload the page, wait for the page it unloads into.
 
@@ -488,6 +535,13 @@ class WebDriver:
         timeout. A click that unloads nothing (a button, a link with
         `target=_blank`, a hash) waits for nothing, and neither does the
         "none" strategy.
+
+        ⛔ THE PAGE LOAD TIMEOUT OF A CLICK RUNS FROM THE PRESS (`pressed`,
+        a `time.monotonic`). Marionette wraps the click itself in the timed
+        promise, so a limit shorter than the navigation ends the command even
+        when the page has loaded by the time the wait looks at it. The
+        pointer's way to the element is before the press and is not the
+        page's time. A click that navigates nowhere has no limit.
         """
         state = _LOAD_STATE.get(self._page_load_strategy)
         if state is None:
@@ -499,33 +553,43 @@ class WebDriver:
             if navigation is None:
                 return
             limit = self._timeouts.page_load
-            began = time.monotonic()
+
+            def left():
+                if limit is None:
+                    return None
+                return max(0.0, limit - (time.monotonic() - pressed))
+
+            def in_time():
+                if limit is not None and time.monotonic() - pressed > limit:
+                    raise self._navigation_timed_out() from None
+
             try:
                 life.wait_for_state(frame_id, "commit", navigation=navigation,
                                     timeout=_CLICK_UNLOAD_TIMEOUT)
             except TimeoutError:
+                in_time()
                 return  # it started, and did not unload: Marionette stops waiting
             except NavigationError as e:
                 if not _waited_through(e):
                     raise exc.WebDriverException("Reached error page: %s" % e) from None
                 if not isinstance(e, NavigationInterrupted):
                     try:
-                        now = self._mark_after_a_stop(
-                            page, frame_id,
-                            max(0.0, limit - (time.monotonic() - began)))
+                        now = self._mark_after_a_stop(page, frame_id, left())
                     except (TimeoutError, ContextDestroyed):
                         raise self._navigation_timed_out() from None
                     if now.navigation == navigation:
+                        in_time()
                         return  # stopped, nothing took its place: no unload
                 # another document took its place: wait for that one below
             try:
-                life.wait_for_state(frame_id, state,
-                                    timeout=max(0.0, limit - (time.monotonic() - began)))
+                life.wait_for_state(frame_id, state, timeout=left())
             except TimeoutError:
                 raise self._navigation_timed_out() from None
+            in_time()
         except Interrupted:
             return  # a dialog opened: the wait ends, the dialog stays open
 
+    @_bridge.translating()
     def _history(self, command: str) -> None:
         """Back, forward, reload - and wait for the document to change, then
         for the state of the page load strategy (none: for nothing more).
@@ -692,20 +756,65 @@ class WebDriver:
         if not elements:
             raise exc.NoSuchElementException(
                 "Unable to locate element: %s" % value)
-        for extra in found[1:]:
-            page.injected.release(page.injected.context_id(frame_id), extra)
+        _bridge.release_all(page, frame_id, found[1:])
         return elements[0]
+
+    def _find_relative(self, locator: RelativeBy) -> List[WebElement]:
+        """The matches of a `locate_with` locator, closest first."""
+        self._check_alert()
+        page = self._current_page()
+        frame_id = self._frame_id()
+        (by, value), = locator.root.items()
+        anchors, mine = [], []
+        for filtering in locator.filters:
+            anchor = filtering["args"][0]
+            if isinstance(anchor, dict):
+                (anchor_by, anchor_value), = anchor.items()
+                anchor = self.find_element(anchor_by, anchor_value)
+                mine.append(anchor)
+            anchor._check_alive()
+            anchors.append(anchor._oid)
+        filters = [{"kind": f["kind"], "distance": f["args"][1] if len(f["args"]) > 1 else 0}
+                   for f in locator.filters]
+        found: List[str] = []
+        kept: List[int] = []
+        try:
+            found = page.injected.in_current_world(
+                lambda _: _bridge.query(page, frame_id, None, by, str(value)),
+                timeout=30)
+            ctx = page.injected.context_id(frame_id)
+            args = [{"value": filters}] + [{"objectId": o} for o in anchors + found]
+            kept = page.injected.call_raw(
+                ctx, FILTER_JS, args, by_value=True)["value"]
+        except exc.WebDriverException:
+            raise
+        except Exception as e:
+            raise _bridge.translate(e) from None
+        finally:
+            dropped = [o for i, o in enumerate(found) if i not in set(kept)]
+            dropped += [a._oid for a in mine]
+            _bridge.release_all(page, frame_id, dropped)
+        return [self._web_element_cls(self, page, frame_id, found[i]) for i in kept]
 
     def find_element(self, by=By.ID, value: Optional[str] = None) -> WebElement:
         """Find an element given a By strategy and locator."""
+        if isinstance(by, RelativeBy):
+            elements = self._find_relative(by)
+            if not elements:
+                raise exc.NoSuchElementException(
+                    "Cannot locate relative element with: %s" % by.root)
+            return elements[0]
         page = self._current_page()
         return self._find(page, self._frame_id(), None, by, value, single=True)
 
     def find_elements(self, by=By.ID, value: Optional[str] = None) -> List[WebElement]:
         """Find elements given a By strategy and locator."""
+        if isinstance(by, RelativeBy):
+            return self._find_relative(by)
         page = self._current_page()
         return self._find(page, self._frame_id(), None, by, value, single=False)
 
+    @_bridge.translating()
     def _active_element(self) -> WebElement:
         self._check_alert()
         page = self._current_page()
@@ -725,7 +834,38 @@ class WebDriver:
         included; the result comes back as Python values, with elements as
         WebElements. A returned promise is awaited, as W3C specifies.
         """
+        if isinstance(script, ScriptKey):
+            try:
+                script = self.pinned_scripts[script.id]
+            except KeyError:
+                raise exc.JavascriptException(
+                    "Pinned script could not be found: %s" % (script.id,)) from None
         return self._run_script(script, args, is_async=False)
+
+    # ── pinned scripts ──────────────────────────────────────────────────────
+    # Kept by the client, as Selenium's: the page receives the script only
+    # when `execute_script` runs it.
+    def pin_script(self, script: str, script_key=None) -> ScriptKey:
+        warnings.warn("pin_script is deprecated, use driver.script.pin() instead",
+                      DeprecationWarning, stacklevel=2)
+        key = ScriptKey(script_key)
+        self.pinned_scripts[key.id] = script
+        return key
+
+    def unpin(self, script_key: ScriptKey) -> None:
+        warnings.warn("unpin is deprecated, use driver.script.unpin() instead",
+                      DeprecationWarning, stacklevel=2)
+        try:
+            self.pinned_scripts.pop(script_key.id)
+        except KeyError:
+            raise KeyError("No script with key: %s existed in %s"
+                           % (script_key, self.pinned_scripts)) from None
+
+    def get_pinned_scripts(self) -> list:
+        warnings.warn(
+            "get_pinned_scripts is deprecated, use driver.script.pin() to manage "
+            "preload scripts instead", DeprecationWarning, stacklevel=2)
+        return list(self.pinned_scripts)
 
     def execute_async_script(self, script: str, *args):
         """Runs asynchronous JavaScript: the last argument is a callback the
@@ -755,8 +895,9 @@ class WebDriver:
                 protocol_args, nested = marshal.arguments(args)
             except ContextDestroyed as e:
                 raise _bridge.translate(e) from None
-            declaration = _bridge.script_declaration(script, nested,
-                                                     is_async=is_async)
+            declaration = _bridge.script_declaration(
+                script, nested, is_async=is_async,
+                timeout_ms=int(timeout * 1000))
             try:
                 remote = page.injected.call_raw(marshal.ctx, declaration,
                                                 protocol_args,
@@ -764,6 +905,11 @@ class WebDriver:
             except ContextDestroyed as e:
                 if any("objectId" in a for a in protocol_args):
                     raise _bridge.translate(e) from None
+                if is_async:
+                    # Marionette's answer to a script whose callback went
+                    # with its document.
+                    raise exc.JavascriptException(
+                        "Document was unloaded") from None
                 return None
             try:
                 return marshal.result(remote)
@@ -779,7 +925,7 @@ class WebDriver:
         except TimeoutError:
             raise exc.TimeoutException(
                 "Timed out after %s ms" % int(timeout * 1000)) from None
-        except exc.WebDriverException:
+        except (exc.WebDriverException, TypeError):
             raise
         except Exception as e:
             error = _bridge.translate(e)
@@ -972,6 +1118,7 @@ class WebDriver:
             raise exc.ScreenshotException(str(e)) from None
         return result.get("data") or ""
 
+    @_bridge.translating()
     def get_screenshot_as_base64(self) -> str:
         """A screenshot of the current viewport, as a base64 PNG.
 
@@ -1007,6 +1154,7 @@ class WebDriver:
         return self.get_screenshot_as_file(filename)
 
     # ── the window ──────────────────────────────────────────────────────────
+    @_bridge.translating()
     def get_window_rect(self) -> dict:
         """The window's position and outer size."""
         self._check_alert()
@@ -1024,6 +1172,7 @@ class WebDriver:
         r = self.get_window_rect()
         return {"x": r["x"], "y": r["y"]}
 
+    @_bridge.translating()
     def set_window_size(self, width, height, windowHandle: str = "current") -> None:
         """Resizes the window so its OUTER size is width x height."""
         self._check_alert()
@@ -1038,7 +1187,11 @@ class WebDriver:
 
     def set_window_rect(self, x=None, y=None, width=None, height=None) -> dict:
         self._check_alert()
-        if (x is not None or y is not None) and width is None and height is None:
+        if x is None and y is None and not height and not width:
+            # Selenium's own check, before anything is sent.
+            raise exc.InvalidArgumentException(
+                "x and y or height and width need values")
+        if x is not None or y is not None:
             raise exc.WebDriverException(
                 "moving the window is not supported: the window position is "
                 "part of the screen geometry the profile declares")
@@ -1049,6 +1202,7 @@ class WebDriver:
     def set_window_position(self, x, y, windowHandle: str = "current") -> dict:
         return self.set_window_rect(x=x, y=y)
 
+    @_bridge.translating()
     def maximize_window(self) -> None:
         """Brings the window back to the size the profile declares, which is
         already a maximized window on the declared screen."""
@@ -1074,8 +1228,40 @@ class WebDriver:
     def print_page(self, print_options=None) -> str:
         raise exc.UnknownMethodException("print_page is not supported")
 
+    # ── Selenium's features this browser does not offer: refused by name ────
+    script = _refused_property("driver.script", _BIDI)
+    network = _refused_property("driver.network", _BIDI)
+    browser = _refused_property("driver.browser", _BIDI)
+    _session = _refused_property("driver._session", _BIDI)
+    browsing_context = _refused_property("driver.browsing_context", _BIDI)
+    storage = _refused_property("driver.storage", _BIDI)
+    permissions = _refused_property("driver.permissions", _BIDI)
+    webextension = _refused_property("driver.webextension", _BIDI)
+    emulation = _refused_property("driver.emulation", _BIDI)
+    input = _refused_property("driver.input", _BIDI)
+    request = _refused_property("driver.request", "there is no request context of the client")
+    add_virtual_authenticator = _refused_method("add_virtual_authenticator", _AUTHN)
+    remove_virtual_authenticator = _refused_method("remove_virtual_authenticator", _AUTHN)
+    virtual_authenticator_id = _refused_property("virtual_authenticator_id", _AUTHN)
+    add_credential = _refused_method("add_credential", _AUTHN)
+    get_credentials = _refused_method("get_credentials", _AUTHN)
+    remove_credential = _refused_method("remove_credential", _AUTHN)
+    remove_all_credentials = _refused_method("remove_all_credentials", _AUTHN)
+    set_user_verified = _refused_method("set_user_verified", _AUTHN)
+
     def get_log(self, log_type):
         raise exc.UnknownMethodException("get_log is not supported")
+
+    @property
+    def command_executor(self):
+        raise exc.UnknownMethodException(
+            "command_executor is not supported: there is no driver server and "
+            "no HTTP client, the browser is driven over its own pipe")
+
+    def execute(self, driver_command: str, params: Optional[dict] = None):
+        raise exc.UnknownMethodException(
+            "execute is not supported: there are no WebDriver commands to send; "
+            "call the method of the driver")
 
     @property
     def log_types(self):

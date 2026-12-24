@@ -3,6 +3,7 @@ import pytest
 
 from invisible_selenium import webdriver
 from invisible_selenium.common.exceptions import UnknownMethodException
+from invisible_selenium.webdriver.common.print_page_options import PrintOptions
 from invisible_selenium.webdriver.firefox.firefox_profile import FirefoxProfile
 
 
@@ -18,6 +19,8 @@ class _Driver(webdriver.Firefox):
     (lambda d: d.request, "driver.request"),
     (lambda d: d.add_virtual_authenticator(None), "add_virtual_authenticator"),
     (lambda d: d.add_credential(None), "add_credential"),
+    (lambda d: d.print_page(), "print_page"),
+    (lambda d: PrintOptions(), "PrintOptions"),
     (lambda d: FirefoxProfile(), "FirefoxProfile"),
     (lambda d: setattr(webdriver.FirefoxOptions(), "profile", "x"), "FirefoxProfile"),
 ])

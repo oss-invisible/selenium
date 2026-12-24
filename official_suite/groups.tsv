@@ -8,5 +8,5 @@ F203-profile	3	no	FirefoxProfile is not supported	the profile is the one the see
 F203-request	3	no	(driver\.request is not supported|has no module selenium\.webdriver\.common\.api_request_context)	driver.request is left out, as APIRequestContext in the Playwright wrapper	src/invisible_selenium/webdriver/remote/webdriver.py
 F203-move	3	no	moving the window is not supported	the window position is part of the screen geometry the profile declares	src/invisible_selenium/webdriver/remote/webdriver.py set_window_rect
 F250-window-size	1	yes	-	the window after set_window_size is not the size asked: the viewport of the client is that of a window that is not maximized; the correction is in the engine (F250)	the engine: the window geometry the profile declares
-F203-click-close	1	yes	-	a click that closes its own window ends in an error after 5 s: the engine waits for the event and leaves on a dialog, not on a closed page	juggler/protocol/PageHandler.js _awaitBounded
+F203-click-close	1	no	-	a click that closes its own window ends in an error after 5 s: the engine waits for the event and leaves on a dialog, not on a closed page	juggler/protocol/PageHandler.js _awaitBounded
 F203z	-	no	-	cause not found yet	none

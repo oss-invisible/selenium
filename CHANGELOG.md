@@ -33,6 +33,10 @@
 ### Fixed
 - A double click stays a double click for every seed: the wait before the
   second press is chosen beside how long the first one was held.
+- `set_window_size` and `set_window_rect` give a maximized window the size
+  asked on an engine whose window follows the viewport (firefox-78): it came
+  out some pixels short or long. At a scale of 1.25 or 1.5 the size can be off
+  by one pixel. On firefox-77 a maximized window keeps its size, as before.
 - A command that closes its own window (`window.close()` from a click, a key,
   an action chain or a script) returns, as with geckodriver. A click raised
   "the page did not handle mouse event" 5 s later; the others raised

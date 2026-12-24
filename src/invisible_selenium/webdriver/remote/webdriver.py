@@ -890,7 +890,7 @@ class WebDriver:
         # answers null (`NO_RETRY_METHODS`, `MarionetteCommandsParent.sys.mjs`);
         # so does this. A script carrying an element is stale: the element
         # belonged to the document that went.
-        with _bridge.closing_own_window(page):
+        with _bridge.closing_own_window(page, timeout):
             marshal = _bridge.Marshal(self, page, frame_id)
             try:
                 try:
@@ -1180,13 +1180,31 @@ class WebDriver:
         """Resizes the window so its OUTER size is width x height."""
         self._check_alert()
         page = self._current_page()
-        chrome = page.injected.evaluate(
-            page.main_frame_id,
-            "({w: window.outerWidth - window.innerWidth,"
-            " h: window.outerHeight - window.innerHeight})") or {"w": 0, "h": 0}
-        page.send("Page.setViewportSize", {"viewportSize": {
-            "width": max(1, int(width) - int(chrome["w"])),
-            "height": max(1, int(height) - int(chrome["h"]))}})
+        read = ("({w: window.outerWidth, h: window.outerHeight,"
+                " iw: window.innerWidth, ih: window.innerHeight})")
+        width, height = int(width), int(height)
+        now = page.injected.evaluate(page.main_frame_id, read)
+        outer = (now["w"], now["h"])
+        viewport = {"width": width - (now["w"] - now["iw"]),
+                    "height": height - (now["h"] - now["ih"])}
+        # The engine takes a viewport, and the frame around it is not the one
+        # read before: a maximized window that is resized becomes a restored
+        # one, and a shorter window can take a narrower density. So what came
+        # out is read back and the viewport corrected by what is missing: the
+        # second round has the restored frame, the third the new density. At a
+        # scale that is not whole no viewport may give the exact size.
+        for _ in range(4):
+            viewport = {side: max(1, int(value)) for side, value in viewport.items()}
+            page.send("Page.setViewportSize", {"viewportSize": viewport})
+            now = page.injected.evaluate(page.main_frame_id, read)
+            if (now["w"], now["h"]) == (width, height):
+                break
+            if (now["w"], now["h"]) == outer:
+                # This engine's window does not follow the viewport, and every
+                # further round would only take the same pixels off it again.
+                break
+            viewport = {"width": viewport["width"] + width - now["w"],
+                        "height": viewport["height"] + height - now["h"]}
 
     def set_window_rect(self, x=None, y=None, width=None, height=None) -> dict:
         self._check_alert()

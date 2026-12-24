@@ -46,6 +46,7 @@ def _click(monkeypatch, *, limit, approach_s, load_s, navigates=True):
         actions=SimpleNamespace(
             _approach_to_press=lambda point: take(approach_s),
             _click_at_point=lambda point: take(load_s)))
+    page.context = SimpleNamespace(pages=[page])  # the tab is open
     driver = object.__new__(WebDriver)
     driver._page_load_strategy = "normal"
     driver._timeouts = SimpleNamespace(page_load=limit, _page_load=int(limit * 1000))

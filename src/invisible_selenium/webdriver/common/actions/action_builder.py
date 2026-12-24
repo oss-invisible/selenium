@@ -69,7 +69,8 @@ class ActionBuilder:
         ticks = [(d, d.actions) for d in queued]
         for device in queued:
             device.actions = []
-        with _bridge.closing_own_window(self.driver._current_page()):
+        with _bridge.closing_own_window(self.driver._current_page(),
+                                        self.driver._timeouts.page_load):
             _perform.perform(self.driver, ticks)
 
     def clear_actions(self) -> None:

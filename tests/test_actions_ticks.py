@@ -1,6 +1,8 @@
 """The ticks of `ActionBuilder` and `ActionChains` on a fake engine page."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from invisible_selenium.common import exceptions as exc
@@ -61,6 +63,8 @@ class Actions:
 class Driver:
     def __init__(self):
         self.page = type("Page", (), {"actions": Actions()})()
+        self.page.context = SimpleNamespace(pages=[self.page])  # the tab is open
+        self._timeouts = SimpleNamespace(page_load=300)
 
     def _check_alert(self):
         pass

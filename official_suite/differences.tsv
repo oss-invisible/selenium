@@ -734,10 +734,6 @@ test.selenium.webdriver.common.virtual_authenticator_tests::test_set_user_verifi
 test.selenium.webdriver.common.virtual_authenticator_tests::test_set_user_verified[firefox]	windows	F203-authn
 test.selenium.webdriver.common.webdriverwait_tests::test_driver_with_http_timeout[firefox]	linux	F203-attrs
 test.selenium.webdriver.common.webdriverwait_tests::test_driver_with_http_timeout[firefox]	windows	F203-attrs
-test.selenium.webdriver.common.window_switching_tests::test_can_call_get_window_handles_after_closing_awindow[firefox]	linux	F203-click-close
-test.selenium.webdriver.common.window_switching_tests::test_can_call_get_window_handles_after_closing_awindow[firefox]	windows	F203-click-close
-test.selenium.webdriver.common.window_switching_tests::test_clicking_on_abutton_that_closes_an_open_window_does_not_cause_the_browser_to_hang[firefox]	linux	F203-click-close
-test.selenium.webdriver.common.window_switching_tests::test_clicking_on_abutton_that_closes_an_open_window_does_not_cause_the_browser_to_hang[firefox]	windows	F203-click-close
 test.selenium.webdriver.common.window_tests::test_set_window_rect_should_accept_0_as_x_and_y[firefox]	linux	F203-move
 test.selenium.webdriver.common.window_tests::test_set_window_rect_should_accept_0_as_x_and_y[firefox]	windows	F203-move
 test.selenium.webdriver.common.window_tests::test_should_set_the_position_of_the_current_window[firefox]	windows	F203-move

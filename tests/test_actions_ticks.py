@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import pytest
 
+from invisible_core.juggler._behaviour import PointerPersona, plan_click
 from invisible_selenium.common import exceptions as exc
 from invisible_selenium.webdriver.common.action_chains import ActionChains
+from invisible_selenium.webdriver.common.actions import _perform
 from invisible_selenium.webdriver.common.actions.action_builder import ActionBuilder
 from invisible_selenium.webdriver.common.actions.pointer_input import PointerInput
 from invisible_selenium.webdriver.common.keys import Keys
@@ -38,7 +40,7 @@ class Actions:
     def _viewport(self):
         return 800, 600
 
-    def _click_plan(self, clicks):
+    def _click_plan(self, clicks, delay_ms=None, held_ms=None):
         return [(1.0, 1.0)] * clicks
 
     def glide_to(self, x, y):
@@ -71,6 +73,35 @@ class Driver:
     @property
     def log(self):
         return self.page.actions.log
+
+
+class Clock:
+    """The time the ticks read and sleep on, so a test chooses no instant."""
+
+    def __init__(self):
+        self.now = 100.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+# 122 and 3635: hands whose held press and wait, drawn apart, passed 500 ms.
+@pytest.mark.parametrize("seed", [122, 3635])
+def test_a_double_click_of_a_long_hand_stays_a_double_click(monkeypatch, seed):
+    persona, drawn = PointerPersona.from_seed(seed), []
+
+    def plan(clicks, delay_ms=None, held_ms=None):
+        drawn.append(clicks)
+        return plan_click(persona, clicks, nonce=len(drawn), held_ms=held_ms)
+
+    d = Driver()
+    monkeypatch.setattr(d.page.actions, "_click_plan", plan)
+    monkeypatch.setattr(_perform, "time", Clock())
+    ActionChains(d).double_click().perform()
+    assert [entry[2] for entry in d.log if entry[0] == "mousedown"] == [1, 2]
 
 
 def test_a_double_click_counts_one_then_two():

@@ -72,6 +72,7 @@ class _State:
         self.buttons: dict = {}     # button -> (pressed at, click count)
         self.clicks = _Clicks()
         self.released_at = None     # time of the last release
+        self.held_ms = 0.0          # how long the last released press was held
 
 
 def _state(actions) -> _State:
@@ -261,7 +262,9 @@ def _down(actions, button: int) -> None:
         # A second click of a run: a hand does not press again at once.
         since = (time.monotonic() - state.released_at) * 1000
         if since <= _DOUBLE_CLICK_MS:
-            gap = actions._click_plan(2)[0][1]
+            # The wait is chosen beside how long the press was really held, so
+            # the pair stays inside the double-click time.
+            gap = actions._click_plan(2, held_ms=state.held_ms)[0][1]
             if gap > since:
                 time.sleep((gap - since) / 1000.0)
     at = time.monotonic()
@@ -283,6 +286,7 @@ def _up(actions, button: int) -> None:
     actions.mouse_up(button=button, clicks=count)
     state.clicks = state.clicks._replace(released=(button, *actions.position))
     state.released_at = time.monotonic()
+    state.held_ms = (state.released_at - at) * 1000
 
 
 # ── the wheel ───────────────────────────────────────────────────────────────

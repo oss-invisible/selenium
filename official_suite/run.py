@@ -146,7 +146,9 @@ def main() -> int:
     extra = ["-p", "plugin_log"]
     if args.side == "ours":
         extra += ["-p", "plugin_ours"]
-    elif importlib.metadata.version("selenium") != STOCK_VERSION:
+    else:
+        extra += ["-p", "plugin_stock"]
+    if args.side == "stock" and importlib.metadata.version("selenium") != STOCK_VERSION:
         print(f"the stock side needs selenium {STOCK_VERSION}, found " + importlib.metadata.version("selenium"))
         return 1
     for ours, there in PROOFS.items():

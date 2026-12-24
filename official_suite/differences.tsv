@@ -712,8 +712,6 @@ test.selenium.webdriver.common.print_pdf_tests::test_session_id_is_not_preserved
 test.selenium.webdriver.common.print_pdf_tests::test_session_id_is_not_preserved_after_page_is_printed[firefox]	windows	F203-print
 test.selenium.webdriver.common.print_pdf_tests::test_valid_params[firefox]	linux	F203-print
 test.selenium.webdriver.common.print_pdf_tests::test_valid_params[firefox]	windows	F203-print
-test.selenium.webdriver.common.text_handling_tests::test_read_alarge_amount_of_data[firefox]	linux	F203-behaviour
-test.selenium.webdriver.common.text_handling_tests::test_read_alarge_amount_of_data[firefox]	windows	F203-behaviour
 test.selenium.webdriver.common.virtual_authenticator_tests::test_add_and_remove_non_resident_credentials[firefox]	linux	F203-authn
 test.selenium.webdriver.common.virtual_authenticator_tests::test_add_and_remove_non_resident_credentials[firefox]	windows	F203-authn
 test.selenium.webdriver.common.virtual_authenticator_tests::test_add_and_remove_virtual_authenticator[firefox]	linux	F203-authn

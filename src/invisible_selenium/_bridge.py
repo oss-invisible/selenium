@@ -517,3 +517,15 @@ def poll(deadline: float, interval: float = 0.1) -> bool:
 
 __all__ = ["css_for", "query", "type_keys", "translate", "Marshal",
            "script_declaration", "KEY_NAMES", "UTILITY_WORLD", "poll"]
+
+
+@contextlib.contextmanager
+def closing_own_window(page):
+    """A command that closes its own window (`window.close()`) did what it was for, as geckodriver reports it: it ends
+    without error, and the next command finds no window. The browser going away leaves the page listed, and is raised.
+    """
+    try:
+        yield
+    except (exc.NoSuchWindowException, TargetClosedError):
+        if page in page.context.pages:
+            raise

@@ -34,6 +34,10 @@
 - `set_window_size` and `set_window_rect` give the window the size asked: a
   maximized window that was resized came out some pixels short or long. At a
   scale of 1.25 or 1.5 the size can be off by one pixel.
+- A command that closes its own window (`window.close()` from a click, a key,
+  an action chain or a script) returns, as with geckodriver. A click raised
+  "the page did not handle mouse event" 5 s later; the others raised
+  `WebDriverException`.
 - A frame, document or window that goes while a command is reading it is
   reported with Selenium's exceptions (`NoSuchWindowException`,
   `StaleElementReferenceException`), never with an error of the engine, and

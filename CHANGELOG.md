@@ -29,6 +29,8 @@
   sees no script of it.
 
 ### Fixed
+- A double click stays a double click for every seed: the wait before the
+  second press is chosen beside how long the first one was held.
 - A frame, document or window that goes while a command is reading it is
   reported with Selenium's exceptions (`NoSuchWindowException`,
   `StaleElementReferenceException`), never with an error of the engine, and

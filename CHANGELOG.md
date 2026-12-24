@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [77.13.0] - 2026-12-24
+
+Requires invisible-core 77.92.0.
+
 ### Added
 - `webdriver.common.proxy.Proxy` and `ProxyType`, `webdriver.common.options.
   ArgOptions`, and with them `set_capability`, `timeouts` and the other

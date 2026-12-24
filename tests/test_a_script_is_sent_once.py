@@ -16,6 +16,8 @@ imitates it.
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from invisible_core.juggler.connection import EventListeners, ProtocolError
@@ -77,6 +79,7 @@ class _Transport(EventListeners):
 class _Page:
     def __init__(self, injected):
         self.injected = injected
+        self.context = SimpleNamespace(pages=[self])  # the tab is open
 
 
 def _driver():

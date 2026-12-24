@@ -17,6 +17,7 @@ side, never by running a serializer the page can observe.
 from __future__ import annotations
 
 import contextlib
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -519,13 +520,42 @@ __all__ = ["css_for", "query", "type_keys", "translate", "Marshal",
            "script_declaration", "KEY_NAMES", "UTILITY_WORLD", "poll"]
 
 
+#: Seconds at most for the engine to report a closed tab, which it does within milliseconds. A page that stays and changes
+#: process during a command answers "is disposed" too, and no report follows: its error must not wait for the command's limit.
+_TAB_REPORT_WAIT = 5
+
+
 @contextlib.contextmanager
-def closing_own_window(page):
+def closing_own_window(page, limit):
     """A command that closes its own window (`window.close()`) did what it was for, as geckodriver reports it: it ends
     without error, and the next command finds no window. The browser going away leaves the page listed, and is raised.
+
+    The engine says it in more than one way (a closed target, an input event no page handled, a disposed actor), so
+    the error is not what decides: whether the page is still there does. A disposed actor can be answered before the
+    tab is reported gone, so that one waits for the report: `_TAB_REPORT_WAIT` seconds, or the command's `limit` if less.
     """
     try:
         yield
-    except (exc.NoSuchWindowException, TargetClosedError):
+    except (exc.WebDriverException, ProtocolError, TargetClosedError) as error:
+        if "is disposed" in str(error):
+            _wait_until_gone(page, min(limit, _TAB_REPORT_WAIT))
         if page in page.context.pages:
             raise
+
+
+def _wait_until_gone(page, limit):
+    """Until the engine reports this page's tab detached, or `limit` seconds."""
+    gone = threading.Event()
+
+    def on_event(method, params, session):
+        if method == "Browser.detachedFromTarget" and params.get("targetId") == page.target_id:
+            gone.set()
+
+    # Listeners run in the order they were added, on one thread: the one that
+    # drops the page from its context was added at launch, so it has run.
+    page.conn.add_listener(on_event)
+    try:
+        if page in page.context.pages:
+            gone.wait(limit)
+    finally:
+        page.conn.remove_listener(on_event)

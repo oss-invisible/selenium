@@ -16,6 +16,8 @@ from invisible_selenium.common.exceptions import NoSuchWindowException
 from invisible_selenium.webdriver.common.action_chains import ActionChains
 from invisible_selenium.webdriver.common.by import By
 
+pytestmark = pytest.mark.e2e
+
 
 class _Site(http.server.BaseHTTPRequestHandler):
     def do_GET(self):

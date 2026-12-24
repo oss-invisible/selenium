@@ -841,9 +841,7 @@ class WebDriver:
             except KeyError:
                 raise exc.JavascriptException(
                     "Pinned script could not be found: %s" % (script.id,)) from None
-        with _bridge.closing_own_window(self._current_page()):
-            return self._run_script(script, args, is_async=False)
-        return None
+        return self._run_script(script, args, is_async=False)
 
     # ── pinned scripts ──────────────────────────────────────────────────────
     # Kept by the client, as Selenium's: the page receives the script only
@@ -873,9 +871,7 @@ class WebDriver:
     def execute_async_script(self, script: str, *args):
         """Runs asynchronous JavaScript: the last argument is a callback the
         script calls with its result."""
-        with _bridge.closing_own_window(self._current_page()):
-            return self._run_script(script, args, is_async=True)
-        return None
+        return self._run_script(script, args, is_async=True)
 
     def _run_script(self, script, args, *, is_async: bool):
         self._check_alert()
@@ -894,52 +890,54 @@ class WebDriver:
         # answers null (`NO_RETRY_METHODS`, `MarionetteCommandsParent.sys.mjs`);
         # so does this. A script carrying an element is stale: the element
         # belonged to the document that went.
-        marshal = _bridge.Marshal(self, page, frame_id)
-        try:
+        with _bridge.closing_own_window(page):
+            marshal = _bridge.Marshal(self, page, frame_id)
             try:
-                protocol_args, nested = marshal.arguments(args)
-            except ContextDestroyed as e:
-                raise _bridge.translate(e) from None
-            declaration = _bridge.script_declaration(
-                script, nested, is_async=is_async,
-                timeout_ms=int(timeout * 1000))
-            try:
-                remote = page.injected.call_raw(marshal.ctx, declaration,
-                                                protocol_args,
-                                                timeout=timeout + 1)
-            except ContextDestroyed as e:
-                if any("objectId" in a for a in protocol_args):
+                try:
+                    protocol_args, nested = marshal.arguments(args)
+                except ContextDestroyed as e:
                     raise _bridge.translate(e) from None
-                if is_async:
-                    # Marionette's answer to a script whose callback went
-                    # with its document.
-                    raise exc.JavascriptException(
-                        "Document was unloaded") from None
+                declaration = _bridge.script_declaration(
+                    script, nested, is_async=is_async,
+                    timeout_ms=int(timeout * 1000))
+                try:
+                    remote = page.injected.call_raw(marshal.ctx, declaration,
+                                                    protocol_args,
+                                                    timeout=timeout + 1)
+                except ContextDestroyed as e:
+                    if any("objectId" in a for a in protocol_args):
+                        raise _bridge.translate(e) from None
+                    if is_async:
+                        # Marionette's answer to a script whose callback went
+                        # with its document.
+                        raise exc.JavascriptException(
+                            "Document was unloaded") from None
+                    return None
+                try:
+                    return marshal.result(remote)
+                except ContextDestroyed:
+                    return None  # it ran, and its document went before the answer
+            except Interrupted:
+                # ⛔ A DIALOG OPENED WHILE THE SCRIPT RAN: None at once, the dialog
+                # open for the next command, as Marionette answers
+                # (`MarionetteCommandsParent.sendQuery` races the script against
+                # the dialog). Until 0.4.0 the script waited for an answer nobody
+                # gave, to the script timeout.
                 return None
-            try:
-                return marshal.result(remote)
-            except ContextDestroyed:
-                return None  # it ran, and its document went before the answer
-        except Interrupted:
-            # ⛔ A DIALOG OPENED WHILE THE SCRIPT RAN: None at once, the dialog
-            # open for the next command, as Marionette answers
-            # (`MarionetteCommandsParent.sendQuery` races the script against
-            # the dialog). Until 0.4.0 the script waited for an answer nobody
-            # gave, to the script timeout.
-            return None
-        except TimeoutError:
-            raise exc.TimeoutException(
-                "Timed out after %s ms" % int(timeout * 1000)) from None
-        except (exc.WebDriverException, TypeError):
-            raise
-        except Exception as e:
-            error = _bridge.translate(e)
-            if isinstance(error, exc.TimeoutException):
+            except TimeoutError:
                 raise exc.TimeoutException(
                     "Timed out after %s ms" % int(timeout * 1000)) from None
-            raise error from None
-        finally:
-            marshal.release()
+            except (exc.WebDriverException, TypeError):
+                raise
+            except Exception as e:
+                error = _bridge.translate(e)
+                if isinstance(error, exc.TimeoutException):
+                    raise exc.TimeoutException(
+                        "Timed out after %s ms" % int(timeout * 1000)) from None
+                raise error from None
+            finally:
+                marshal.release()
+        return None
 
     # ── cookies ─────────────────────────────────────────────────────────────
     # ⛔ AS MARIONETTE READS THEM (`cookie.sys.mjs`), WHICH IS NOT THE COOKIE

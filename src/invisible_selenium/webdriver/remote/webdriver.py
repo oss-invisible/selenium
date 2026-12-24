@@ -890,7 +890,7 @@ class WebDriver:
         # answers null (`NO_RETRY_METHODS`, `MarionetteCommandsParent.sys.mjs`);
         # so does this. A script carrying an element is stale: the element
         # belonged to the document that went.
-        with _bridge.closing_own_window(page):
+        with _bridge.closing_own_window(page, timeout):
             marshal = _bridge.Marshal(self, page, frame_id)
             try:
                 try:
@@ -1184,6 +1184,7 @@ class WebDriver:
                 " iw: window.innerWidth, ih: window.innerHeight})")
         width, height = int(width), int(height)
         now = page.injected.evaluate(page.main_frame_id, read)
+        outer = (now["w"], now["h"])
         viewport = {"width": width - (now["w"] - now["iw"]),
                     "height": height - (now["h"] - now["ih"])}
         # The engine takes a viewport, and the frame around it is not the one
@@ -1197,6 +1198,10 @@ class WebDriver:
             page.send("Page.setViewportSize", {"viewportSize": viewport})
             now = page.injected.evaluate(page.main_frame_id, read)
             if (now["w"], now["h"]) == (width, height):
+                break
+            if (now["w"], now["h"]) == outer:
+                # This engine's window does not follow the viewport, and every
+                # further round would only take the same pixels off it again.
                 break
             viewport = {"width": viewport["width"] + width - now["w"],
                         "height": viewport["height"] + height - now["h"]}

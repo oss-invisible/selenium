@@ -555,7 +555,7 @@ class WebElement(metaclass=ABCMeta):
                 "Element %s is not clickable at point (%d,%d) because another "
                 "element %s obscures it"
                 % (said["el"], said["x"], said["y"], said["over"]))
-        with _bridge.closing_own_window(self._page):
+        with _bridge.closing_own_window(self._page, self._parent._timeouts.page_load):
             frame = self._page.lifecycle.frame(self._frame_id)
             previous = frame.navigation if frame is not None else None
             pressed = time.monotonic()
@@ -713,7 +713,7 @@ class WebElement(metaclass=ABCMeta):
         if said != "ok":
             raise exc.ElementNotInteractableException(
                 "Element %s is not reachable by keyboard" % said)
-        with _bridge.closing_own_window(self._page):
+        with _bridge.closing_own_window(self._page, self._parent._timeouts.page_load):
             try:
                 _bridge.type_keys(self._page.actions, text, sticky=True)
             except exc.WebDriverException:

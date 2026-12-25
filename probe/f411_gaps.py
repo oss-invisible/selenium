@@ -13,7 +13,7 @@ from invisible_selenium.webdriver.common.action_chains import ActionChains
 from invisible_selenium.webdriver.common.actions.wheel_input import ScrollOrigin
 from invisible_selenium.webdriver.common.by import By
 
-N = 10
+N = int(os.environ.get("N", "10"))
 TALL = "<div style='height:6000px'></div>"
 PAGES = {
     "/tall": TALL,

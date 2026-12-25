@@ -1,6 +1,7 @@
 """`-p plugin_ours`: the suite imports invisible_selenium where it imports selenium. No file of the suite is changed."""
 import importlib
 import importlib.abc
+import os
 import pkgutil
 import sys
 
@@ -21,12 +22,20 @@ class _Refuse(importlib.abc.MetaPathFinder):
 def at_scale_one():
     """The stock side runs its browser at scale 1; a seed of ours may declare 1.25 or 1.5, drawn at each launch of the
     suite. Both sides run at scale 1, or a verdict depends on the seed: at a scale that is not whole a window loses one
-    CSS pixel of the width asked (api_example_tests::test_change_window_size, F356). A pin of the caller stays."""
+    CSS pixel of the width asked (api_example_tests::test_change_window_size, F356). A pin of the caller stays.
+
+    The stock side is an American English Firefox; ours declares that language, or it takes the language and the keyboard
+    of the country of the runner's address. A language of the caller stays."""
     driver = importlib.import_module(OURS + ".webdriver.firefox.webdriver").WebDriver
     launch = driver.__init__
 
     def pinned(self, *args, **kwargs):
         kwargs["pin"] = {"screen.dpr": 1.0, **(kwargs.get("pin") or {})}
+        kwargs.setdefault("locale", "en-US")
+        # The engine under test, when the job names one: an engine line runs on an archive no release serves yet.
+        options = kwargs.get("options") or (args[0] if args else None)
+        if os.environ.get("INVPW_BINARY_PATH") and not getattr(options, "binary_location", None):
+            kwargs.setdefault("binary_path", os.environ["INVPW_BINARY_PATH"])
         launch(self, *args, **kwargs)
 
     driver.__init__ = pinned

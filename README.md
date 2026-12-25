@@ -87,7 +87,7 @@ print("seed =", driver.seed)   # log it to replay the run
 driver.quit()
 ```
 
-Every session gets a distinct fingerprint (GPU, audio, fonts, screen, ~200 fields). Do not install Selenium alongside it: this package already implements its API.
+Every session gets a distinct fingerprint (GPU, audio, screen, ~200 fields). Do not install Selenium alongside it: this package already implements its API.
 
 ### Options
 

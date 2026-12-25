@@ -16,6 +16,7 @@ from typing import NamedTuple, Optional
 
 from .... import _bridge
 from ....common import exceptions as exc
+from . import _scroll_end
 
 #: The Windows default mouse settings: the double-click time in ms, and the
 #: size of the double-click rectangle and of the movement threshold in px.
@@ -301,7 +302,9 @@ def _scroll(driver, action) -> None:
         move_to(driver._current_page().actions, *point)
     elif x or y:
         move_to(driver._current_page().actions, x, y)
-    _wheel(driver._current_page().actions, dx, dy)
+    page = driver._current_page()
+    with _scroll_end.until_over(page, dx, dy):
+        _wheel(page.actions, dx, dy)
 
 
 def _scroll_into_view(element) -> None:
@@ -319,7 +322,8 @@ def _scroll_into_view(element) -> None:
     if box["x"] < 0 or box["x"] + box["width"] > w:
         dx = box["x"] + box["width"] / 2.0 - w / 2.0
     if dx or dy:
-        _wheel(page.actions, dx, dy)
+        with _scroll_end.until_over(page, dx, dy):
+            _wheel(page.actions, dx, dy)
 
 
 def _wheel(actions, dx: float, dy: float) -> None:

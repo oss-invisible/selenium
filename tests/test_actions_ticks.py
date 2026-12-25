@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from invisible_core.juggler._behaviour import PointerPersona, plan_click
+from invisible_core.juggler.connection import Interrupted
 from invisible_selenium.common import exceptions as exc
 from invisible_selenium.webdriver.common.action_chains import ActionChains
 from invisible_selenium.webdriver.common.actions import _perform
@@ -66,6 +67,7 @@ class Driver:
     def __init__(self):
         self.page = type("Page", (), {"actions": Actions()})()
         self.page.context = SimpleNamespace(pages=[self.page])  # the tab is open
+        self.page.lifecycle = SimpleNamespace(main_frame=None)  # no document: a scroll has nothing to hear
         self._timeouts = SimpleNamespace(page_load=300)
 
     def _check_alert(self):
@@ -190,6 +192,47 @@ def test_scrolling_goes_in_notches():
     ActionChains(d).scroll_by_amount(0, 250).perform()
     assert [e[0] for e in d.log] == ["wheel"] * 3
     assert sum(e[2] for e in d.log) == pytest.approx(250)
+
+
+class Heard:
+    """The utility world of one document, as a scroll asks it: what was asked goes into the log of the page."""
+
+    session, c = "s", None
+
+    def __init__(self, log, over):
+        self.log, self.over, self.c = log, over, self
+
+    def context_id(self, frame):
+        return "c"
+
+    def evaluate_raw(self, context, expression):
+        self.log.append(("listen",))
+        return {"objectId": "L"}
+
+    def call_raw(self, context, declaration, args, **kwargs):
+        if "look" not in declaration:
+            return {}  # no frame under the pointer, and the count of frames started
+        self.log.append(("wait",))
+        self.over()
+        return {"value": {"over": True, "frames": 1}}
+
+    def send_async(self, method, params, *, session):
+        self.log.append((method,))
+
+
+@pytest.mark.parametrize("dialog", [False, True])
+def test_a_scroll_hears_the_page_before_its_first_notch_and_waits_after_its_last(dialog):
+    def over():
+        if dialog:
+            raise Interrupted("Page.dialogOpened", {})
+
+    d = Driver()
+    d.page.lifecycle.main_frame = "m"
+    d.page.actions._hit_point = lambda frame, point: point
+    d.page.injected = Heard(d.log, over)
+    ActionChains(d).scroll_by_amount(0, 250).perform()
+    assert [e[0] for e in d.log] == ["listen"] + ["wheel"] * 3 + [
+        "wait", "Runtime.callFunction", "Runtime.disposeObject"]
 
 
 def test_the_event_firing_driver_wants_a_driver():

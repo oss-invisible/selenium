@@ -512,7 +512,7 @@ class WebElement(metaclass=ABCMeta):
 
         self._check_alive()
         remote = self._page.injected.call_raw(
-            self._ctx, "(el) => el.shadowRoot", [{"objectId": self._oid}])
+            self._ctx, "(el) => openOrClosedShadowRoot(el)", [{"objectId": self._oid}])
         if "objectId" not in remote:
             raise exc.NoSuchShadowRootException("")
         return ShadowRoot(self._parent, self._page, self._frame_id,

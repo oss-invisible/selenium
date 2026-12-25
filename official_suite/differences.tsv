@@ -1,6 +1,4 @@
 test	system	group
-test.selenium.webdriver.common.api_example_tests::test_change_window_size[firefox]	linux	F250-window-size
-test.selenium.webdriver.common.api_example_tests::test_change_window_size[firefox]	windows	F250-window-size
 test.selenium.webdriver.common.api_example_tests::test_move_window_position[firefox]	windows	F203-move
 test.selenium.webdriver.common.api_request_context_tests::test_base_url[firefox]	linux	F203-request
 test.selenium.webdriver.common.api_request_context_tests::test_base_url[firefox]	windows	F203-request
@@ -737,8 +735,6 @@ test.selenium.webdriver.common.window_tests::test_set_window_rect_should_accept_
 test.selenium.webdriver.common.window_tests::test_should_set_the_position_of_the_current_window[firefox]	windows	F203-move
 test.selenium.webdriver.common.window_tests::test_should_set_the_rect_of_the_current_window[firefox]	linux	F203-move
 test.selenium.webdriver.common.window_tests::test_should_set_the_rect_of_the_current_window[firefox]	windows	F203-move
-test.selenium.webdriver.common.window_tests::test_should_set_the_size_of_the_current_window[firefox]	linux	F250-window-size
-test.selenium.webdriver.common.window_tests::test_should_set_the_size_of_the_current_window[firefox]	windows	F250-window-size
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_dir[firefox]	linux	F203-attrs
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_dir[firefox]	windows	F203-attrs
 test.selenium.webdriver.firefox.ff_installs_addons_tests::test_install_uninstall_signed_addon_xpi[firefox]	linux	F203-attrs

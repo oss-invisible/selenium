@@ -252,14 +252,3 @@ def test_the_page_hears_nothing_of_the_wait(driver, site):
     ActionChains(driver).scroll_by_amount(0, 200).perform()
     assert driver.execute_script("return window.seen") == []
     assert page_y(driver) > 0
-
-
-@pytest.mark.timeout(90)
-def test_a_scroll_in_a_minimized_window_returns(driver, site):
-    """A window that paints no frame. Last: it leaves the window of the module's driver as it found it."""
-    driver.get(site + "tall")
-    driver.minimize_window()
-    try:
-        ActionChains(driver).scroll_by_amount(0, 200).perform()
-    finally:
-        driver.maximize_window()

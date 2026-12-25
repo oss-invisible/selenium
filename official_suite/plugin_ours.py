@@ -1,6 +1,7 @@
 """`-p plugin_ours`: the suite imports invisible_selenium where it imports selenium. No file of the suite is changed."""
 import importlib
 import importlib.abc
+import os
 import pkgutil
 import sys
 
@@ -27,6 +28,10 @@ def at_scale_one():
 
     def pinned(self, *args, **kwargs):
         kwargs["pin"] = {"screen.dpr": 1.0, **(kwargs.get("pin") or {})}
+        # The engine under test, when the job names one: an engine line runs on an archive no release serves yet.
+        options = kwargs.get("options") or (args[0] if args else None)
+        if os.environ.get("INVPW_BINARY_PATH") and not getattr(options, "binary_location", None):
+            kwargs.setdefault("binary_path", os.environ["INVPW_BINARY_PATH"])
         launch(self, *args, **kwargs)
 
     driver.__init__ = pinned

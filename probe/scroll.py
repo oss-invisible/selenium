@@ -1,7 +1,7 @@
 import functools, http.server, json, os, sys, threading, time, traceback
 
 from invisible_selenium import webdriver
-from invisible_selenium.webdriver.common.actions.action_chains import ActionChains
+from invisible_selenium.webdriver.common.action_chains import ActionChains
 from invisible_selenium.webdriver.common.actions.wheel_input import ScrollOrigin
 from invisible_selenium.webdriver.common.by import By
 

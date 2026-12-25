@@ -60,7 +60,7 @@ if STOCK:
 else:
     driver = webdriver.Firefox(seed=4271, headless=True, binary_path=os.environ["INVPW_BINARY_PATH"], pin={"screen.dpr": 1.0})
 try:
-        tag = {"stock": STOCK, "os": sys.platform}
+    tag = {"stock": STOCK, "os": sys.platform}
     for before in (None, "short", "tall"):
         out = collections.Counter()
         for _ in range(N):

@@ -273,17 +273,17 @@ for name in ("selenium.webdriver.common.utils", "selenium.webdriver.remote.serve
     sys.modules[name] = types.ModuleType(name)
 from invisible_selenium.webdriver.firefox.webdriver import WebDriver
 def fake(self, options=None, **kwargs):
-    print(kwargs["pin"])
+    print(kwargs["pin"], kwargs["locale"])
 WebDriver.__init__ = fake
 sys.path.insert(0, sys.argv[1])
 import plugin_ours
 from selenium import webdriver
 webdriver.Firefox()
-webdriver.Firefox(pin={"screen.dpr": 1.5})
+webdriver.Firefox(pin={"screen.dpr": 1.5}, locale="it-IT")
 """
     bench = Path(__file__).resolve().parents[1] / "official_suite"
     done = subprocess.run([sys.executable, "-c", script, str(bench)], capture_output=True, text=True, timeout=60)
-    assert done.stdout.split("\n")[:2] == [str({"screen.dpr": 1.0}), str({"screen.dpr": 1.5})], done.stderr
+    assert done.stdout.split("\n")[:2] == ["%s en-US" % {"screen.dpr": 1.0}, "%s it-IT" % {"screen.dpr": 1.5}], done.stderr
 
 ENGINE_GROUP = {"open": "yes", "class": "engine", "message": "assert 1 == 2", "source": "the engine", "fixed_by": "firefox-78"}
 

@@ -30,6 +30,10 @@ PAGES = {
     "/far": "<div style='height:3000px'></div><p id=far>far</p><div style='height:3000px'></div>",
     "/box": BOX + TALL,
     "/framed": "<iframe id=f width=400 height=300 src='http://localhost:{port}/tall'></iframe>" + TALL,
+    "/closed": "<div id=host style='width:300px'><div style='height:2000px'></div></div><script>"
+               "const root = host.attachShadow({mode: 'closed'});"
+               "root.innerHTML = \"<div style='overflow:auto;height:200px;width:300px'><slot></slot></div>\";"
+               "window.box = root.firstChild</script>" + TALL,
     "/short": "<p>nothing to scroll</p>",
     "/held": TALL + "<script>addEventListener('wheel', e => e.preventDefault(), {passive: false})</script>",
     "/leaves": TALL + "<script>addEventListener('scroll', () => { location = '/short' }, {once: true})</script>",
@@ -117,6 +121,17 @@ def test_a_scroll_inside_a_box_returns_at_its_end(driver, site):
         origin = ScrollOrigin.from_element(driver.find_element(By.ID, "box"))
         ActionChains(driver).scroll_from_origin(origin, 0, 200).perform()
         first, still = at_once_and_still(lambda: box_top(driver))
+        assert first == still and still > 0
+        assert page_y(driver) == 0
+
+
+def test_a_scroll_in_a_closed_component_returns_at_its_end(driver, site):
+    """The scroller is inside a closed shadow root, around what the page put in the host."""
+    for _ in range(TIMES):
+        driver.get(site + "closed")
+        origin = ScrollOrigin.from_element(driver.find_element(By.ID, "host"))
+        ActionChains(driver).scroll_from_origin(origin, 0, 200).perform()
+        first, still = at_once_and_still(lambda: driver.execute_script("return window.box.scrollTop"))
         assert first == still and still > 0
         assert page_y(driver) == 0
 

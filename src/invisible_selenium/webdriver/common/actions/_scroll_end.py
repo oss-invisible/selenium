@@ -30,9 +30,15 @@ _LISTEN = """(x, y) => {
     if (!inner || inner === hit) break;
     hit = inner;
   }
+  // `assignedSlot` does not tell the slot of a closed root; the root does.
+  const above = (node) => {
+    const root = node.parentNode && node.parentNode.shadowRoot;
+    const slot = root && [...root.querySelectorAll('slot')].find((s) => s.assignedNodes().includes(node));
+    return slot || node.parentNode || node.host;
+  };
   const scrollers = new Set([document]);
   const roots = [window];
-  for (let node = hit; node; node = node.assignedSlot || node.parentNode || node.host) {
+  for (let node = hit; node; node = above(node)) {
     scrollers.add(node);
     if (node.nodeType === 11) roots.push(node);
   }

@@ -1,119 +1,80 @@
 name: e2e
-
+# A PROBE, never merged: the F411 tests of this branch on the engine of the candidate (D4b), then the same with the old
+# _perform.py, and the measure of the frames between the last notch and the first scroll.
 on:
   workflow_dispatch:
-  # tests.yml calls this file, on each of its events: the required check `gate` waits for it there.
-  workflow_call:
 
 permissions:
   contents: read
   actions: read
   attestations: read
 
-concurrency:
-  # Named by this file: in a called workflow `github.workflow` is the caller's, and the two rounds of a line would share
-  # one group and cancel each other.
-  group: e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-# The published engine, driven through this package's API, under a virtual
-# display. The libraries Firefox needs on this image are the ones Playwright's
-# table lists (read by the linux-deps job); this package never imports it.
 jobs:
-  core-on-index:
-    uses: ./.github/workflows/core-on-index.yml
-
-  # The Ubuntu packages of the run, read once (the wrapper's workflow).
   linux-deps:
-    needs: core-on-index
-    if: needs.core-on-index.outputs.available == 'true'
     uses: oss-invisible/playwright/.github/workflows/linux-deps.yml@8ee20f2426daa3f4d8772e27890353c0e1934046
     with:
-      name: e2e
+      name: probe-f411
       packages: xvfb
       playwright_wrapper_ref: aed6f499b82a244b2053e4a56e652dee9f87b987
 
-  e2e:
-    name: e2e (linux, xvfb)
-    needs: [core-on-index, linux-deps]
-    # Red, never skipped, when the packages job does not succeed: the verdict of the caller then names
-    # the failure and not a leg that never ran.
-    if: ${{ (!cancelled() || needs.linux-deps.result != 'success') && needs.core-on-index.outputs.available == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
+  probe:
+    name: probe-f411 (${{ matrix.os }})
+    needs: linux-deps
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUNBUFFERED: "1"
     steps:
-      - name: The packages job succeeded
-        if: always() && needs.linux-deps.result != 'success'
-        run: |
-          echo "the linux-deps job ended ${{ needs.linux-deps.result }}"
-          exit 1
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.11"
       - uses: oss-invisible/core/.github/actions/engine-candidate@c97b6f8b2d9b35b3fb8fa01bbaf83a54ec77ff18
         id: engine
-      - name: The wheel of this run
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/engine/firefox-')
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: package-dist
-          path: dist
-      - name: Install the package + test deps
-        run: |
-          python -m pip install --upgrade pip
-          if ls dist/*.whl > /dev/null 2>&1; then python -m pip install "$(ls dist/*.whl)[dev]"
-          else python -m pip install ".[dev]"; fi
-      - name: The Linux packages of the run (no mirror)
+      - run: python -m pip install -q --upgrade pip && python -m pip install -q -e ".[dev]"
+      - name: Linux packages
+        if: runner.os == 'Linux'
         uses: ./.github/actions/linux-deps
         with:
           artifact: ${{ needs.linux-deps.outputs.artifact }}
-      - name: Fetch the published firefox binary
-        if: steps.engine.outputs.mode == 'published'
-        run: echo "FF=$(python -m invisible_selenium.cli fetch | tail -1)" >> "$GITHUB_ENV"
-      - name: Run the full e2e suite under a virtual display
-        env:
-          PYTHONUNBUFFERED: "1"
-        run: xvfb-run -a python -u scripts/run_e2e.py "$FF"
-
-  # The job object is Windows: what a launch leaves of it in the client, and what a killed client leaves behind, are read here.
-  job-object:
-    name: e2e (windows, job object)
-    needs: core-on-index
-    if: needs.core-on-index.outputs.available == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          python-version: "3.11"
-      - uses: oss-invisible/core/.github/actions/engine-candidate@c97b6f8b2d9b35b3fb8fa01bbaf83a54ec77ff18
-        id: engine
-      - name: The wheel of this run
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/engine/firefox-')
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: package-dist
-          path: dist
-      - name: Install the package + test deps
-        shell: bash
+          repository: SeleniumHQ/selenium
+          ref: 35c5fab4a58fa5878edb255eb7747b04ca51a015
+          path: upstream
+          sparse-checkout: common/src/web/scrolling_tests
+          sparse-checkout-cone-mode: false
+      - name: display
         run: |
-          python -m pip install --upgrade pip
-          if ls dist/*.whl > /dev/null 2>&1; then python -m pip install "$(ls dist/*.whl)[dev]"
-          else python -m pip install ".[dev]"; fi
-      - name: Fetch the published firefox binary
-        if: steps.engine.outputs.mode == 'published'
-        shell: bash
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
+            echo "RUN=xvfb-run -a" >> "$GITHUB_ENV"
+          fi
+          sed 's/headless=True/headless=False/' tests/test_a_scroll_returns_when_it_is_over_e2e.py > tests/test_zz_headed_scroll_e2e.py
+      - name: NEW e2e headless
+        run: $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -rfs -p no:cacheprovider --tb=short
+      - name: NEW e2e headed
+        if: always()
+        run: $RUN python -m pytest tests/test_zz_headed_scroll_e2e.py -m e2e -q -rfs -p no:cacheprovider --tb=short
+      - name: NEW measure
+        if: always()
         run: |
-          ff="$(python -m invisible_selenium.cli fetch | tail -1 | tr -d '\r')"
-          echo "INVPW_BINARY_PATH=$ff" >> "$GITHUB_ENV"
-      - name: The engine is born in the job
-        shell: bash
-        env:
-          PYTHONUNBUFFERED: "1"
+          HEADED=1 $RUN python probe/f411_measure.py upstream/common/src/web
+          HEADED=0 $RUN python probe/f411_measure.py upstream/common/src/web
+      - name: OLD _perform.py, the same tests and the same reads (red expected)
+        if: always()
         run: |
-          set -o pipefail
-          python -m pytest tests/test_the_engine_is_born_in_the_job_e2e.py -m e2e -v -rs | tee report.txt
-          # A skip here is the binary or the system missing, which is not a pass.
-          grep -Eq "(^| )2 passed" report.txt
+          git show HEAD~2:src/invisible_selenium/webdriver/common/actions/_perform.py > src/invisible_selenium/webdriver/common/actions/_perform.py
+          git diff --stat HEAD~2 -- src/invisible_selenium/webdriver/common/actions/_perform.py
+          echo "OLD headless"; $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -p no:cacheprovider --tb=no -rf || true
+          echo "OLD headed"; $RUN python -m pytest tests/test_zz_headed_scroll_e2e.py -m e2e -q -p no:cacheprovider --tb=no -rf || true
+          HEADED=1 $RUN python probe/f411_measure.py upstream/common/src/web

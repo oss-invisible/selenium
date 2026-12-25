@@ -1,0 +1,117 @@
+"""A scroll command returns when the scroll it caused is over.
+
+The wheel returns once the page has the event, and the page scrolls after that (APZ animates it). So the scrollers of
+what is under the pointer are heard from before the first notch, in each document from the one under the pointer up to
+the top. After the last notch the command waits, in each, for the `scrollend` of what started, or for `_QUIET_FRAMES`
+frames of that document with no scroll (nothing to scroll, `preventDefault`).
+
+The listening lives in the utility world, passive and capturing: the page reads nothing of it, and nothing is evaluated
+between two notches.
+"""
+from __future__ import annotations
+
+import contextlib
+
+from invisible_core.juggler.connection import Interrupted, TargetClosedError
+from invisible_core.juggler.injected import ContextDestroyed, FrameDetached
+
+#: A document whose frame, page or dialog ends the command: there is no scroll left to wait for.
+_GONE = (ContextDestroyed, FrameDetached, TargetClosedError, Interrupted)
+#: Frames with no scroll after which nothing was, or is, scrolling.
+_QUIET_FRAMES = 2
+#: A page that scrolls itself on every frame is never quiet: after this many `scrollend` the notches are long over.
+_ENDS = 3
+
+#: Listens to the scrollers above the point `(x, y)` of its document, and to the document.
+_LISTEN = """(x, y) => {
+  let hit = document.elementFromPoint(x, y);
+  while (hit && hit.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  const scrollers = new Set([document]);
+  const roots = [window];
+  for (let node = hit; node; node = node.assignedSlot || node.parentNode || node.host) {
+    scrollers.add(node);
+    if (node.nodeType === 11) roots.push(node);
+  }
+  const running = new Set();
+  let scrolls = 0, ends = 0;
+  const heard = (e) => {
+    if (!scrollers.has(e.target)) return;
+    if (e.type === 'scroll') { scrolls++; running.add(e.target); }
+    else { ends++; running.delete(e.target); }
+  };
+  const listen = (on) => {
+    for (const root of roots) for (const type of ['scroll', 'scrollend'])
+      root[on ? 'addEventListener' : 'removeEventListener'](type, heard, {capture: true, passive: true});
+  };
+  listen(true);
+  return {
+    frame: () => hit && /^(i?frame|object|embed)$/.test(hit.localName) ? hit : null,
+    over: (quietFrames, maxEnds) => new Promise((done) => {
+      const first = ends;
+      let quiet = 0, seen = scrolls;
+      const tick = () => {
+        for (const target of running) if (target !== document && !target.isConnected) running.delete(target);
+        quiet = !running.size && scrolls === seen ? quiet + 1 : 0;
+        seen = scrolls;
+        if (quiet >= quietFrames || ends - first >= maxEnds) done(); else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }),
+    stop: () => listen(false),
+  };
+}"""
+
+
+@contextlib.contextmanager
+def until_over(page, dx: float, dy: float):
+    """Around the notches of one scroll of `(dx, dy)`: returns when what they scrolled has stopped."""
+    if not (dx or dy):
+        yield
+        return
+    heard: list = []
+    try:
+        _listen(page, heard)
+        yield
+        _wait(page, heard)
+    finally:
+        _stop(page, heard)
+
+
+def _listen(page, heard: list) -> None:
+    """Fills `heard` with `(context, listener)`, the top document first, down to the one under the pointer."""
+    frame, point = page.lifecycle.main_frame, page.actions.position
+    with contextlib.suppress(*_GONE):
+        while frame:
+            context = page.injected.context_id(frame)
+            x, y = page.actions._hit_point(frame, point)
+            listener = page.injected.evaluate_raw(context, "(%s)(%r, %r)" % (_LISTEN, x, y))["objectId"]
+            heard.append((context, listener))
+            inner = page.injected.call_raw(context, "s => s.frame()", [{"objectId": listener}]).get("objectId")
+            if not inner:
+                return
+            described = page.send("Page.describeNode", {"frameId": frame, "objectId": inner}) or {}
+            frame = described.get("contentFrameId")
+
+
+def _wait(page, heard: list) -> None:
+    # The deepest first: a scroll that reaches the end of a frame goes on in the one above it.
+    for context, listener in reversed(heard):
+        with contextlib.suppress(*_GONE):
+            page.injected.call_raw(context, "(s, quiet, ends) => s.over(quiet, ends)",
+                                   [{"objectId": listener}, {"value": _QUIET_FRAMES}, {"value": _ENDS}],
+                                   by_value=True, timeout=None)
+
+
+def _stop(page, heard: list) -> None:
+    """Takes the listeners off, without waiting: a dialog may be holding the page, and a document that went took them."""
+    for context, listener in heard:
+        with contextlib.suppress(TargetClosedError):
+            page.injected.c.send_async("Runtime.callFunction", {
+                "executionContextId": context, "functionDeclaration": "s => s.stop()",
+                "args": [{"objectId": listener}], "returnByValue": True}, session=page.injected.session)
+            page.injected.c.send_async("Runtime.disposeObject", {
+                "executionContextId": context, "objectId": listener}, session=page.injected.session)

@@ -2,8 +2,13 @@
 
 The wheel returns once the page has the event, and the page scrolls after that (APZ animates it). So the scrollers of
 what is under the pointer are heard from before the first notch, in each document from the one under the pointer up to
-the top. After the last notch the command waits, in each, for the `scrollend` of what started, or for `_QUIET_FRAMES`
-frames of that document with no scroll (nothing to scroll, `preventDefault`).
+the top. After the last notch the command waits, in each, for the `scrollend` of what started, or for `_IDLE_FRAMES`
+frames of that document with no scroll when nothing started (nothing to scroll, `preventDefault`).
+
+Gecko does not fire `scrollend` for every scroll that fired `scroll`: only `SetTransformingByAPZ`,
+`CompleteAsyncScroll` and `ScrollbarReleased` post it (`ScrollContainerFrame.cpp`), so a scroller that loses its frame
+mid way (`display: none`) or a smooth scroll that a new one interrupts gets none. The wait therefore also ends by a
+count of frames, never by a time.
 
 The listening lives in the utility world, passive and capturing: the page reads nothing of it, and nothing is evaluated
 between two notches.
@@ -17,10 +22,15 @@ from invisible_core.juggler.injected import ContextDestroyed, FrameDetached
 
 #: A document whose frame, page or dialog ends the command: there is no scroll left to wait for.
 _GONE = (ContextDestroyed, FrameDetached, TargetClosedError, Interrupted)
-#: Frames with no scroll after which nothing was, or is, scrolling.
-_QUIET_FRAMES = 2
-#: A page that scrolls itself on every frame is never quiet: after this many `scrollend` the notches are long over.
+#: Frames with no scroll after which nothing started.
+_IDLE_FRAMES = 2
+#: Frames with no scroll after which a scroll that did start is over with no `scrollend`. The tail of an animation moves
+#: less than a pixel for some frames and says nothing, so this is well above the longest such gap seen.
+_STILL_FRAMES = 60
+#: A page that scrolls itself on every frame is never still: after this many `scrollend` the notches are long over, and
+#: after this many frames too, for the one that never lets a scroll end.
 _ENDS = 3
+_MOST_FRAMES = 600
 
 #: Listens to the scrollers above the point `(x, y)` of its document, and to the document.
 _LISTEN = """(x, y) => {
@@ -44,6 +54,7 @@ _LISTEN = """(x, y) => {
   }
   const running = new Set();
   let scrolls = 0, ends = 0;
+  let waiting = false, frames = 0, idle = 0, still = 0, seen = 0, first = 0;
   const heard = (e) => {
     if (!scrollers.has(e.target)) return;
     if (e.type === 'scroll') { scrolls++; running.add(e.target); }
@@ -53,23 +64,36 @@ _LISTEN = """(x, y) => {
     for (const root of roots) for (const type of ['scroll', 'scrollend'])
       root[on ? 'addEventListener' : 'removeEventListener'](type, heard, {capture: true, passive: true});
   };
+  const tick = () => {
+    if (!waiting) return;
+    for (const target of running) if (target !== document && !target.isConnected) running.delete(target);
+    frames++;
+    idle = !running.size && scrolls === seen ? idle + 1 : 0;
+    still = scrolls === seen ? still + 1 : 0;
+    seen = scrolls;
+    requestAnimationFrame(tick);
+  };
   listen(true);
   return {
     frame: () => hit && /^(i?frame|object|embed)$/.test(hit.localName) ? hit : null,
-    over: (quietFrames, maxEnds) => new Promise((done) => {
-      const first = ends;
-      let quiet = 0, seen = scrolls;
-      const tick = () => {
-        for (const target of running) if (target !== document && !target.isConnected) running.delete(target);
-        quiet = !running.size && scrolls === seen ? quiet + 1 : 0;
-        seen = scrolls;
-        if (quiet >= quietFrames || ends - first >= maxEnds) done(); else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
+    start: () => { waiting = true; first = ends; seen = scrolls; requestAnimationFrame(tick); },
+    look: (idleFrames, stillFrames, maxEnds, mostFrames) => ({
+      frames,
+      over: document.visibilityState === 'hidden' || idle >= idleFrames || still >= stillFrames
+        || ends - first >= maxEnds || frames >= mostFrames,
     }),
-    stop: () => listen(false),
+    stop: () => { waiting = false; listen(false); },
   };
 }"""
+
+
+#: One frame of a document, or none if it is not shown: a minimized or covered window paints no frame.
+_FRAME = """() => new Promise((done) => {
+  if (document.visibilityState === 'hidden') return done();
+  const end = () => { document.removeEventListener('visibilitychange', end); done(); };
+  document.addEventListener('visibilitychange', end);
+  requestAnimationFrame(end);
+})"""
 
 
 @contextlib.contextmanager
@@ -107,9 +131,24 @@ def _wait(page, heard: list) -> None:
     # The deepest first: a scroll that reaches the end of a frame goes on in the one above it.
     for context, listener in reversed(heard):
         with contextlib.suppress(*_GONE):
-            page.injected.call_raw(context, "(s, quiet, ends) => s.over(quiet, ends)",
-                                   [{"objectId": listener}, {"value": _QUIET_FRAMES}, {"value": _ENDS}],
-                                   by_value=True, timeout=None)
+            _wait_in(page, context, listener, heard[0][0])
+
+
+def _wait_in(page, context: str, listener: str, top: str) -> None:
+    """Returns when the scrolls of one document are over. The frames of the top one pace the looks."""
+    me = [{"objectId": listener}]
+    page.injected.call_raw(context, "s => s.start()", me, by_value=True, timeout=None)
+    limits = [{"value": n} for n in (_IDLE_FRAMES, _STILL_FRAMES, _ENDS, _MOST_FRAMES)]
+    last, unpainted = None, 0
+    while unpainted < _STILL_FRAMES:
+        seen = page.injected.call_raw(context, "(s, a, b, c, d) => s.look(a, b, c, d)", me + limits,
+                                      by_value=True, timeout=None)["value"]
+        if seen["over"]:
+            return
+        # A document whose frame was hidden paints no more and counts no frame: those of the top one are counted.
+        unpainted = unpainted + 1 if seen["frames"] == last else 0
+        last = seen["frames"]
+        page.injected.call_raw(top, _FRAME, [], by_value=True, timeout=None)
 
 
 def _stop(page, heard: list) -> None:

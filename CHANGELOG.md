@@ -17,9 +17,9 @@ mouse takes. Pages see the fonts of a Windows installation.
 - A frame or a page that moves to another process is always reported to the client, and its `goto` ends with the page it loaded.
 - A page brought to the front draws.
 - After a still moment, `requestAnimationFrame` ticks on the display grid, as in Firefox on Windows.
+- A scroll with the wheel returns when the scrolling it caused is over, so the position read next is the final one.
 
 ### Known limits
-- After a scroll with the wheel the call returns while the page is still scrolling, as in a real Firefox: wait for the position.
 - Behind an HTTPS or MASQUE proxy, connections to a site are not shared this way.
 
 ## [77.13.0] - 2026-12-24

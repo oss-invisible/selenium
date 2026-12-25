@@ -305,17 +305,3 @@ def test_on_the_engine_that_ends_it_the_line_is_red():
 def test_fixed_by_said_where_it_cannot_be_is_red_and_excuses_nothing(change):
     reds = fixed_by({**ENGINE_GROUP, **change}, 77)
     assert any("fixed_by takes" in r for r in reds) and any("still open" in r for r in reds)
-
-
-def test_the_scroll_test_has_either_outcome_and_no_other_test_has_it():
-    scroll = "test.selenium.webdriver.common.interactions_tests::test_can_scroll_from_viewport_with_offset_by_amount[firefox]"
-    other = "test.selenium.webdriver.common.interactions_tests::test_can_scroll_from_viewport_by_amount[firefox]"
-    proofs = judge.HAND[scroll]
-    tests = [scroll, other, *proofs]
-    stock = {(system, test): "passed" for system in judge.SYSTEMS for test in tests}
-    results = {("ours", system): {test: ("passed", "") for test in tests} for system in judge.SYSTEMS}
-    for system in judge.SYSTEMS:
-        results[("ours", system)][scroll] = ("failed", "assert False")
-    assert judge.judge(stock, {}, {}, results, [], hand=judge.HAND) == []
-    results[("ours", "linux")][other] = ("failed", "assert False")
-    assert judge.judge(stock, {}, {}, results, [], hand=judge.HAND) == [f"linux {other}: failed, stock passed, not listed: assert False"]

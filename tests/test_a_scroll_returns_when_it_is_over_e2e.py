@@ -40,6 +40,13 @@ PAGES = {
     "/drops": BOX + "<script>box.addEventListener('scroll', () => box.remove(), {once: true})</script>",
     "/rolls": TALL + "<script>(function roll() { scrollBy(0, 1); requestAnimationFrame(roll) })()</script>",
     "/alerts": TALL + "<script>addEventListener('scroll', () => alert('scrolled'), {once: true})</script>",
+    "/hides": BOX + "<script>box.addEventListener('scroll', () => box.style.display = 'none', {once: true})</script>",
+    "/shrinks": BOX + "<script>box.addEventListener('scroll', () => box.firstChild.style.height = '10px',"
+                " {once: true})</script>",
+    "/veils": "<iframe id=f width=400 height=300 src='/tall'></iframe><script>f.onload = () =>"
+              " f.contentWindow.addEventListener('scroll', () => f.style.display = 'none', {once: true})</script>",
+    "/chases": TALL + "<script>(function chase() { scrollBy({top: 1, behavior: 'smooth'});"
+               " requestAnimationFrame(chase) })()</script>",
     "/watched": TALL + (
         "<script>window.seen = [];"
         "for (const [on, name] of [[EventTarget.prototype, 'addEventListener'],"
@@ -192,6 +199,33 @@ def test_a_page_that_scrolls_itself_does_not_hold_the_scroll(driver, site):
     assert page_y(driver) > 0
 
 
+@pytest.mark.timeout(90)
+@pytest.mark.parametrize("path", ["hides", "shrinks"])
+def test_a_scroller_that_gets_no_scrollend_does_not_hold_the_scroll(driver, site, path):
+    """The box is hidden, or loses its content, on its first scroll: it stays in the page."""
+    for _ in range(TIMES):
+        driver.get(site + path)
+        origin = ScrollOrigin.from_element(driver.find_element(By.ID, "box"))
+        ActionChains(driver).scroll_from_origin(origin, 0, 600).perform()
+        assert driver.execute_script("return document.getElementById('box').isConnected")
+
+
+@pytest.mark.timeout(90)
+def test_a_frame_hidden_while_it_scrolls_does_not_hold_the_scroll(driver, site):
+    for _ in range(TIMES):
+        driver.get(site + "veils")
+        frame = driver.find_element(By.ID, "f")
+        ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(frame), 0, 600).perform()
+        assert at_once_and_still(lambda: driver.execute_script("return f.style.display"))[1] == "none"
+
+
+@pytest.mark.timeout(90)
+def test_a_page_that_never_ends_its_own_scroll_does_not_hold_the_scroll(driver, site):
+    driver.get(site + "chases")
+    ActionChains(driver).scroll_by_amount(0, 200).perform()
+    assert page_y(driver) > 0
+
+
 def test_a_dialog_the_scroll_opens_ends_it(driver, site):
     driver.get(site + "alerts")
     ActionChains(driver).scroll_by_amount(0, 90).perform()
@@ -205,3 +239,14 @@ def test_the_page_hears_nothing_of_the_wait(driver, site):
     ActionChains(driver).scroll_by_amount(0, 200).perform()
     assert driver.execute_script("return window.seen") == []
     assert page_y(driver) > 0
+
+
+@pytest.mark.timeout(90)
+def test_a_scroll_in_a_minimized_window_returns(driver, site):
+    """A window that paints no frame. Last: it leaves the window of the module's driver as it found it."""
+    driver.get(site + "tall")
+    driver.minimize_window()
+    try:
+        ActionChains(driver).scroll_by_amount(0, 200).perform()
+    finally:
+        driver.maximize_window()

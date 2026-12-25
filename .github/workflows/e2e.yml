@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 3
+          fetch-depth: 8
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.11"
@@ -73,8 +73,8 @@ jobs:
       - name: OLD _perform.py, the same tests and the same reads (red expected)
         if: always()
         run: |
-          git show HEAD~2:src/invisible_selenium/webdriver/common/actions/_perform.py > src/invisible_selenium/webdriver/common/actions/_perform.py
-          git diff --stat HEAD~2 -- src/invisible_selenium/webdriver/common/actions/_perform.py
+          git show d701cd3a3a61ed67a05289dc8b073baaf5c3149c:src/invisible_selenium/webdriver/common/actions/_perform.py > src/invisible_selenium/webdriver/common/actions/_perform.py
+          git diff --stat d701cd3a3a61ed67a05289dc8b073baaf5c3149c -- src/invisible_selenium/webdriver/common/actions/_perform.py
           echo "OLD headless"; $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -p no:cacheprovider --tb=no -rf || true
           echo "OLD headed"; $RUN python -m pytest tests/test_zz_headed_scroll_e2e.py -m e2e -q -p no:cacheprovider --tb=no -rf || true
           HEADED=1 $RUN python probe/f411_measure.py upstream/common/src/web

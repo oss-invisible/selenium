@@ -25,6 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
+        part: [new, old]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -60,15 +61,22 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
             echo "RUN=xvfb-run -a" >> "$GITHUB_ENV"
           fi
-      - name: NEW reads
-        run: $RUN python probe/f411_held.py upstream/common/src/web
-      - name: STOCK reads
-        if: always()
+          sed 's/headless=True/headless=False/' tests/test_a_scroll_returns_when_it_is_over_e2e.py > tests/test_zz_headed_scroll_e2e.py
+      - name: NEW e2e headless
+        if: matrix.part == 'new'
+        run: $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -rfs -p no:cacheprovider --tb=short
+      - name: NEW e2e headed
+        if: matrix.part == 'new' && always()
+        run: $RUN python -m pytest tests/test_zz_headed_scroll_e2e.py -m e2e -q -rfs -p no:cacheprovider --tb=short
+      - name: gaps
+        if: matrix.part == 'new' && always()
         run: |
-          python -m pip install -q selenium
-          STOCK=1 $RUN python probe/f411_held.py upstream/common/src/web
-      - name: OLD _perform.py, the suite page
-        if: always()
+          HEADED=1 $RUN python probe/f411_gaps.py upstream/common/src/web
+          HEADED=0 $RUN python probe/f411_gaps.py upstream/common/src/web
+      - name: the wait before the bound, on the cases that hang (red expected)
+        if: matrix.part == 'old'
         run: |
-          git show d701cd3a3a61ed67a05289dc8b073baaf5c3149c:src/invisible_selenium/webdriver/common/actions/_perform.py > src/invisible_selenium/webdriver/common/actions/_perform.py
-          SUITE_ONLY=1 $RUN python probe/f411_held.py upstream/common/src/web
+          git show d257a62:src/invisible_selenium/webdriver/common/actions/_scroll_end.py > src/invisible_selenium/webdriver/common/actions/_scroll_end.py
+          for k in hides shrinks hidden_while never_ends minimized; do
+            echo "OLD $k"; $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -p no:cacheprovider --tb=line -rf -k "$k" 2>&1 | grep -E "Timeout|passed|failed|FAILED" | tail -4 || true
+          done

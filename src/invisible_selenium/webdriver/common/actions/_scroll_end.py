@@ -34,15 +34,16 @@ _MOST_FRAMES = 600
 
 #: Listens to the scrollers above the point `(x, y)` of its document, and to the document.
 _LISTEN = """(x, y) => {
+  // In the utility world a closed shadow root is read by name: `shadowRoot` is Mozilla's getter there too.
   let hit = document.elementFromPoint(x, y);
-  while (hit && hit.shadowRoot) {
-    const inner = hit.shadowRoot.elementFromPoint(x, y);
+  while (hit && openOrClosedShadowRoot(hit)) {
+    const inner = openOrClosedShadowRoot(hit).elementFromPoint(x, y);
     if (!inner || inner === hit) break;
     hit = inner;
   }
   // `assignedSlot` does not tell the slot of a closed root; the root does.
   const above = (node) => {
-    const root = node.parentNode && node.parentNode.shadowRoot;
+    const root = node.parentNode && node.parentNode.nodeType === 1 && openOrClosedShadowRoot(node.parentNode);
     const slot = root && [...root.querySelectorAll('slot')].find((s) => s.assignedNodes().includes(node));
     return slot || node.parentNode || node.host;
   };

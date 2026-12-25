@@ -24,10 +24,11 @@ from invisible_core.juggler.injected import ContextDestroyed, FrameDetached
 _GONE = (ContextDestroyed, FrameDetached, TargetClosedError, Interrupted)
 #: Frames with no scroll after which nothing started.
 _IDLE_FRAMES = 2
-#: Frames with no scroll after which a scroll that did start is over with no `scrollend`: twice the longest run with no
-#: scroll seen while one was going on. That run was 2 frames, between two scrolls and between the last scroll and its
-#: `scrollend`, on Linux and Windows, headless and headed (probe run 51799765885, 180 scrolls).
-_STILL_FRAMES = 4
+#: Frames with no scroll after which a scroll that did start is over with no `scrollend`. It is read only when none
+#: comes, so a wide margin costs nothing otherwise, while a narrow one would return mid scroll on a loaded machine. The
+#: longest run with no scroll seen while one was going on was 2 frames, between two scrolls and between the last scroll
+#: and its `scrollend`, on Linux and Windows, headless and headed (probe run 51799765885, 180 scrolls).
+_STILL_FRAMES = 30
 #: Frames of the top document with none counted by the one waited for, after which that one is painting no more: its
 #: frame was hidden.
 _UNPAINTED_FRAMES = 60

@@ -24,9 +24,13 @@ from invisible_core.juggler.injected import ContextDestroyed, FrameDetached
 _GONE = (ContextDestroyed, FrameDetached, TargetClosedError, Interrupted)
 #: Frames with no scroll after which nothing started.
 _IDLE_FRAMES = 2
-#: Frames with no scroll after which a scroll that did start is over with no `scrollend`. The tail of an animation moves
-#: less than a pixel for some frames and says nothing, so this is well above the longest such gap seen.
-_STILL_FRAMES = 60
+#: Frames with no scroll after which a scroll that did start is over with no `scrollend`: twice the longest run with no
+#: scroll seen while one was going on. That run was 2 frames, between two scrolls and between the last scroll and its
+#: `scrollend`, on Linux and Windows, headless and headed (probe run 51799765885, 180 scrolls).
+_STILL_FRAMES = 4
+#: Frames of the top document with none counted by the one waited for, after which that one is painting no more: its
+#: frame was hidden.
+_UNPAINTED_FRAMES = 60
 #: A page that scrolls itself on every frame is never still: after this many `scrollend` the notches are long over, and
 #: after this many frames too, for the one that never lets a scroll end.
 _ENDS = 3
@@ -34,15 +38,16 @@ _MOST_FRAMES = 600
 
 #: Listens to the scrollers above the point `(x, y)` of its document, and to the document.
 _LISTEN = """(x, y) => {
+  // In the utility world a closed shadow root is read by name: `shadowRoot` is Mozilla's getter there too.
   let hit = document.elementFromPoint(x, y);
-  while (hit && hit.shadowRoot) {
-    const inner = hit.shadowRoot.elementFromPoint(x, y);
+  while (hit && openOrClosedShadowRoot(hit)) {
+    const inner = openOrClosedShadowRoot(hit).elementFromPoint(x, y);
     if (!inner || inner === hit) break;
     hit = inner;
   }
   // `assignedSlot` does not tell the slot of a closed root; the root does.
   const above = (node) => {
-    const root = node.parentNode && node.parentNode.shadowRoot;
+    const root = node.parentNode && node.parentNode.nodeType === 1 && openOrClosedShadowRoot(node.parentNode);
     const slot = root && [...root.querySelectorAll('slot')].find((s) => s.assignedNodes().includes(node));
     return slot || node.parentNode || node.host;
   };
@@ -140,7 +145,7 @@ def _wait_in(page, context: str, listener: str, top: str) -> None:
     page.injected.call_raw(context, "s => s.start()", me, by_value=True, timeout=None)
     limits = [{"value": n} for n in (_IDLE_FRAMES, _STILL_FRAMES, _ENDS, _MOST_FRAMES)]
     last, unpainted = None, 0
-    while unpainted < _STILL_FRAMES:
+    while unpainted < _UNPAINTED_FRAMES:
         seen = page.injected.call_raw(context, "(s, a, b, c, d) => s.look(a, b, c, d)", me + limits,
                                       by_value=True, timeout=None)["value"]
         if seen["over"]:

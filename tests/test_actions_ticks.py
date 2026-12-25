@@ -210,11 +210,11 @@ class Heard:
         return {"objectId": "L"}
 
     def call_raw(self, context, declaration, args, **kwargs):
-        if "over" not in declaration:
-            return {}  # no frame under the pointer
+        if "look" not in declaration:
+            return {}  # no frame under the pointer, and the count of frames started
         self.log.append(("wait",))
         self.over()
-        return {}
+        return {"value": {"over": True, "frames": 1}}
 
     def send_async(self, method, params, *, session):
         self.log.append((method,))

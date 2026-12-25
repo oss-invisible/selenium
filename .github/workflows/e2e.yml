@@ -1,5 +1,6 @@
 name: e2e
-# A PROBE, never merged: the F411 tests of this branch on the engine of the candidate (D4b), then the same with the old
+# A PROBE, never merged (third: the canceled wheel, the busy page, the frame of the suite page, stock beside).
+# Was: the F411 tests of this branch on the engine of the candidate (D4b), then the same with the old
 # _perform.py, and the measure of the frames between the last notch and the first scroll.
 on:
   workflow_dispatch:
@@ -59,22 +60,15 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
             echo "RUN=xvfb-run -a" >> "$GITHUB_ENV"
           fi
-          sed 's/headless=True/headless=False/' tests/test_a_scroll_returns_when_it_is_over_e2e.py > tests/test_zz_headed_scroll_e2e.py
-      - name: NEW e2e headless
-        run: $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -rfs -p no:cacheprovider --tb=short
-      - name: NEW e2e headed
-        if: always()
-        run: $RUN python -m pytest tests/test_zz_headed_scroll_e2e.py -m e2e -q -rfs -p no:cacheprovider --tb=short
-      - name: NEW measure
+      - name: NEW reads
+        run: $RUN python probe/f411_held.py upstream/common/src/web
+      - name: STOCK reads
         if: always()
         run: |
-          HEADED=1 $RUN python probe/f411_measure.py upstream/common/src/web
-          HEADED=0 $RUN python probe/f411_measure.py upstream/common/src/web
-      - name: OLD _perform.py, the same tests and the same reads (red expected)
+          python -m pip install -q selenium
+          STOCK=1 $RUN python probe/f411_held.py upstream/common/src/web
+      - name: OLD _perform.py, the suite page
         if: always()
         run: |
           git show d701cd3a3a61ed67a05289dc8b073baaf5c3149c:src/invisible_selenium/webdriver/common/actions/_perform.py > src/invisible_selenium/webdriver/common/actions/_perform.py
-          git diff --stat d701cd3a3a61ed67a05289dc8b073baaf5c3149c -- src/invisible_selenium/webdriver/common/actions/_perform.py
-          echo "OLD headless"; $RUN python -m pytest tests/test_a_scroll_returns_when_it_is_over_e2e.py -m e2e -q -p no:cacheprovider --tb=no -rf || true
-          echo "OLD headed"; $RUN python -m pytest tests/test_zz_headed_scroll_e2e.py -m e2e -q -p no:cacheprovider --tb=no -rf || true
-          HEADED=1 $RUN python probe/f411_measure.py upstream/common/src/web
+          SUITE_ONLY=1 $RUN python probe/f411_held.py upstream/common/src/web

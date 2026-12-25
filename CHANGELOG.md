@@ -19,6 +19,7 @@ mouse takes. Pages see the fonts of a Windows installation.
 - After a still moment, `requestAnimationFrame` ticks on the display grid, as in Firefox on Windows.
 
 ### Known limits
+- After a scroll with the wheel the call returns while the page is still scrolling, as in a real Firefox: wait for the position.
 - Behind an HTTPS or MASQUE proxy, connections to a site are not shared this way.
 
 ## [77.13.0] - 2026-12-24

@@ -170,11 +170,24 @@ def test_a_scroll_in_a_frame_of_another_site_returns_at_its_end(driver, site, fr
         driver.switch_to.default_content()
 
 
-@pytest.mark.parametrize("path", ["short", "held"])
-def test_a_scroll_that_moves_nothing_returns(driver, site, path):
-    driver.get(site + path)
+def test_a_scroll_that_moves_nothing_returns(driver, site):
+    driver.get(site + "short")
     ActionChains(driver).scroll_by_amount(0, 200).perform()
     assert page_y(driver) == 0
+
+
+def test_a_scroll_the_page_prevents_returns(firefox_binary, site):
+    """In a browser of its own: Gecko's wheel block of an earlier scroll goes on in the next page of the same window,
+    and there `preventDefault` holds nothing (probe 51799380651: 306 px after a wheel on a tall page, 0 in a fresh
+    browser). What is asked here is that the command returns when nothing scrolls."""
+    from invisible_selenium import webdriver
+    d = webdriver.Firefox(seed=4271, binary_path=firefox_binary, headless=True)
+    try:
+        d.get(site + "held")
+        ActionChains(d).scroll_by_amount(0, 200).perform()
+        assert page_y(d) == 0
+    finally:
+        d.quit()
 
 
 def test_a_scroll_that_leaves_the_page_returns(driver, site):

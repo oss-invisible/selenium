@@ -58,6 +58,9 @@ SHADOW = b"""<!doctype html><body>
 document.getElementById('open').attachShadow({mode: 'open'}).innerHTML = '<p>o</p>';
 document.getElementById('closed').attachShadow({mode: 'closed'}).innerHTML = '<p>c</p>';
 </script></body>"""
+SHADOW_FRAMED = b"""<!doctype html><body>
+<div id=closed></div><div id=none></div><iframe id=f src=/shadow></iframe>
+<script>document.getElementById('closed').attachShadow({mode: 'closed'}).innerHTML = '<p>top</p>';</script></body>"""
 XML = b"<?xml version='1.0'?><root><item>x</item></root>"
 
 
@@ -67,7 +70,8 @@ def site():
         def do_GET(self):
             ctype = "text/html; charset=utf-8"
             body = {"/enabled": ENABLED, "/select": SELECT,
-                    "/shadow": SHADOW}.get(self.path, b"<p>x</p>")
+                    "/shadow": SHADOW,
+                    "/shadow-framed": SHADOW_FRAMED}.get(self.path, b"<p>x</p>")
             if self.path == "/doc.xml":
                 body, ctype = XML, "application/xml"
             self.send_response(200)
@@ -147,3 +151,26 @@ def test_no_shadow_root_is_an_exception_with_no_message(driver, site, element):
     with pytest.raises(exc.NoSuchShadowRootException) as caught:
         driver.find_element(By.ID, element).shadow_root
     assert caught.value.msg == ""
+
+
+@pytest.mark.parametrize("found", ["in the top document", "from the frame"])
+def test_a_closed_shadow_root_of_the_top_document_is_read_in_a_frame(driver, site, found):
+    """geckodriver takes an element of the top document inside a frame of its origin, wherever it was found."""
+    driver.get(site + "shadow-framed")
+    frame = driver.find_element(By.ID, "f")
+    element = driver.find_element(By.ID, "closed")
+    driver.switch_to.frame(frame)
+    if found == "from the frame":
+        element = driver.execute_script("return parent.document.getElementById('closed')")
+    assert element.shadow_root.find_element(By.CSS_SELECTOR, "p").text == "top"
+
+
+def test_in_a_frame_a_closed_root_is_returned_and_no_root_is_the_same_exception(driver, site):
+    driver.get(site + "shadow-framed")
+    driver.switch_to.frame(driver.find_element(By.ID, "f"))
+    assert driver.find_element(By.ID, "closed").shadow_root.find_element(By.CSS_SELECTOR, "p").text == "c"
+    for element in (driver.find_element(By.ID, "none"),
+                    driver.execute_script("return parent.document.getElementById('none')")):
+        with pytest.raises(exc.NoSuchShadowRootException) as caught:
+            element.shadow_root
+        assert caught.value.msg == ""

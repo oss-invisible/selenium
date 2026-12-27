@@ -106,6 +106,18 @@ def box_top(driver):
     return driver.execute_script("return document.getElementById('box').scrollTop")
 
 
+def two_frames(driver):
+    """A scroll set by a script reaches the compositor with a later frame, and the wheel asks the compositor: one that
+    comes first goes to the scroller that is in fact at its end, and nothing scrolls. Stock Firefox 162 does the same
+    when its wheel takes the widget's road, as a real one does. Page not scrolled, of 400 tries, Linux and Windows: a
+    box set to its end 266 and 311 (probe run 52145851326), a frame of another site 167 and 111 (probe run
+    52147610032), none of them after two frames."""
+    driver.execute_async_script(
+        "var done = arguments[arguments.length - 1];"
+        "requestAnimationFrame(() => requestAnimationFrame(() => done()))"
+    )
+
+
 def test_a_scroll_by_amount_returns_at_its_end(driver, site):
     for _ in range(TIMES):
         driver.get(site + "tall")
@@ -148,6 +160,7 @@ def test_a_box_at_its_end_returns_when_the_page_has_stopped(driver, site):
         driver.get(site + "box")
         box = driver.find_element(By.ID, "box")
         driver.execute_script("arguments[0].scrollTop = 99999", box)
+        two_frames(driver)
         ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(box), 0, 200).perform()
         first, still = at_once_and_still(lambda: page_y(driver))
         assert first == still and still > 0
@@ -161,6 +174,7 @@ def test_a_scroll_in_a_frame_of_another_site_returns_at_its_end(driver, site, fr
         if frame_at_its_end:
             driver.switch_to.frame(frame)
             driver.execute_script("window.scrollTo(0, 99999)")
+            two_frames(driver)
             driver.switch_to.default_content()
         ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(frame), 0, 200).perform()
         if not frame_at_its_end:

@@ -140,7 +140,6 @@ it is kept and how to have it deleted: [Tracking](https://github.com/oss-invisib
 - **[invisible_puppeteer](https://github.com/oss-invisible/puppeteer)**: the same engine with Puppeteer's API, in Python.
 - **[invisible_playwright_mcp](https://github.com/oss-invisible/playwright_mcp)**: the same engine for AI agents, over MCP.
 - **[invisible_core](https://github.com/oss-invisible/core)**: turns a seed into a fingerprint and the fingerprint into Firefox preferences. This package depends on an exact version of it, with the same first number: the version of this package starts with the engine's number (77.x.y drives firefox-77).
-- **[firefox_antidetect_patch](https://github.com/oss-invisible/firefox_antidetect_patch)**: the C++ patches that build the browser.
 
 **Switching from another tool?**
 
@@ -152,7 +151,7 @@ The setup and the test commands are in [CONTRIBUTING.md](CONTRIBUTING.md#develop
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The Juggler client it drives the browser with lives in [invisible-core](https://github.com/oss-invisible/core), which carries two files taken from Playwright's driver under Apache-2.0. The patched Firefox binary is MPL-2.0, built from [oss-invisible/firefox_antidetect_patch](https://github.com/oss-invisible/firefox_antidetect_patch).
+MIT, see [LICENSE](LICENSE). The Juggler client it drives the browser with lives in [invisible-core](https://github.com/oss-invisible/core), which carries two files taken from Playwright's driver under Apache-2.0. The patched Firefox binary is MPL-2.0.
 
 ## Disclaimer
 

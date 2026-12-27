@@ -57,6 +57,14 @@ uv add invisible-selenium
 uv run invisible-selenium fetch
 ```
 
+Then, once per machine, get your free personal key: the browser takes commands only with one.
+
+```bash
+uv run invisible-selenium key
+```
+
+`key` shows what is recorded and asks you to sign in with GitHub. [Tracking](#tracking) says what it means.
+
 Supported platforms: **Windows x86_64 / ARM64** (the x86_64 engine, under Windows' own emulation), **Linux x86_64**. Linux arm64 is no longer supported from firefox-56 (firefox-55 is the last engine built for it).
 
 Then save one of the examples below as `main.py` in `my-project` and run it with `uv run main.py`.
@@ -111,7 +119,18 @@ There is no PDF print: `print_page` and `PrintOptions` raise an error that says 
 ```bash
 invisible-selenium fetch      # download the engine if missing, check every cached one, print the path
 invisible-selenium version    # wrapper, core and engine versions
+invisible-selenium key        # show what is tracked, then get your personal key
 ```
+
+## Tracking
+
+The browser takes commands only with a personal key, and a key turns tracking on: a diary of the commands your script sends to the
+browser, sent to the project's server when the browser closes. It is tied to your email address and can be used to report
+misuse, including to the police.
+
+Get the key once with `invisible-selenium key`. It prints what is recorded before you sign in with GitHub. In a container or in CI,
+pass the key in `INVISIBLE_KEY` and keep `INVISIBLE_TRACKING_DIR` on a volume. What is recorded, what never is, how long
+it is kept and how to have it deleted: [Tracking](https://github.com/oss-invisible/playwright/blob/main/docs/tracking.md).
 
 ---
 
@@ -121,7 +140,6 @@ invisible-selenium version    # wrapper, core and engine versions
 - **[invisible_puppeteer](https://github.com/oss-invisible/puppeteer)**: the same engine with Puppeteer's API, in Python.
 - **[invisible_playwright_mcp](https://github.com/oss-invisible/playwright_mcp)**: the same engine for AI agents, over MCP.
 - **[invisible_core](https://github.com/oss-invisible/core)**: turns a seed into a fingerprint and the fingerprint into Firefox preferences. This package depends on an exact version of it, with the same first number: the version of this package starts with the engine's number (77.x.y drives firefox-77).
-- **[firefox_antidetect_patch](https://github.com/oss-invisible/firefox_antidetect_patch)**: the C++ patches that build the browser.
 
 **Switching from another tool?**
 
@@ -133,7 +151,7 @@ The setup and the test commands are in [CONTRIBUTING.md](CONTRIBUTING.md#develop
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The Juggler client it drives the browser with lives in [invisible-core](https://github.com/oss-invisible/core), which carries two files taken from Playwright's driver under Apache-2.0. The patched Firefox binary is MPL-2.0, built from [oss-invisible/firefox_antidetect_patch](https://github.com/oss-invisible/firefox_antidetect_patch).
+MIT, see [LICENSE](LICENSE). The Juggler client it drives the browser with lives in [invisible-core](https://github.com/oss-invisible/core), which carries two files taken from Playwright's driver under Apache-2.0. The patched Firefox binary is MPL-2.0.
 
 ## Disclaimer
 

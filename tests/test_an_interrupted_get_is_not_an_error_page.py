@@ -207,3 +207,83 @@ def test_ours_that_starts_after_the_old_pages_navigation_committed_is_waited():
     driver._page_load_strategy = "normal"
     assert driver.get("http://a/ours") is None
     assert told and life.frame("main").url == "http://a/ours"
+
+
+class _Loaded:
+    """The real Lifecycle of the core on a frame that has already committed
+    and loaded the page being left, as every browser in use has."""
+
+    def __init__(self):
+        connection = MagicMock()
+        connection.delivered = 1
+        connection.ends_waits.return_value = False
+        self.connection = connection
+        self.life = Lifecycle(connection, "session")
+        self.document("left", "http://a/old")
+
+    def say(self, method, **params):
+        self.connection.delivered += 1
+        self.life._on_event(method, dict(params, frameId="main"))
+
+    def document(self, navigation, url):
+        self.say("Page.navigationStarted", navigationId=navigation)
+        self.say("Page.navigationCommitted", navigationId=navigation, url=url)
+        self.say("Page.eventFired", name="load")
+
+    def stops_ours(self, then):
+        """`get` is answered, the engine says ours is stopped, and `then` is
+        told at the client's first round trip to the page."""
+        def send_placed(*a, **k):
+            after = self.connection.delivered
+            self.say("Page.navigationStarted", navigationId="ours")
+            self.say("Page.navigationAborted", navigationId="ours",
+                     errorText="NS_BINDING_ABORTED")
+            return {"navigationId": "ours"}, after
+
+        self.connection.send_placed.side_effect = send_placed
+        self.round_trips = 0
+
+        def round_trip(*a, **k):
+            self.round_trips += 1
+            if self.round_trips == 1:
+                then()
+
+        page = SimpleNamespace(main_frame_id="main", lifecycle=self.life,
+                               injected=SimpleNamespace(evaluate=round_trip))
+        driver = object.__new__(WebDriver)
+        driver._check_alert = lambda: None
+        driver._current_page = lambda: page
+        driver._timeouts = SimpleNamespace(page_load=0.3, _page_load=300)
+        driver._page_load_strategy = "normal"
+        return driver
+
+
+def test_the_page_left_is_not_taken_for_the_document_after_ours():
+    loaded = _Loaded()
+    driver = loaded.stops_ours(then=lambda: None)
+    with pytest.raises(exc.TimeoutException):
+        driver.get("http://a/ours")
+
+
+def test_a_replacement_committed_before_the_round_trip_ends_the_wait():
+    loaded = _Loaded()
+    driver = loaded.stops_ours(
+        then=lambda: loaded.document("theirs", "http://a/theirs"))
+    assert driver.get("http://a/ours") is None
+    assert loaded.life.frame("main").url == "http://a/theirs"
+
+
+def test_a_replacement_stopped_after_its_commit_is_judged_once():
+    loaded = _Loaded()
+
+    def replaced_and_stopped():
+        loaded.say("Page.navigationStarted", navigationId="theirs")
+        loaded.say("Page.navigationCommitted", navigationId="theirs",
+                   url="http://a/theirs")
+        loaded.say("Page.navigationAborted", navigationId="theirs",
+                   errorText="NS_BINDING_ABORTED")
+
+    driver = loaded.stops_ours(then=replaced_and_stopped)
+    with pytest.raises(exc.TimeoutException):
+        driver.get("http://a/ours")
+    assert loaded.round_trips == 2

@@ -13,6 +13,8 @@ from __future__ import annotations
 import time
 from typing import NamedTuple, Optional
 
+from invisible_core.juggler.connection import Interrupted
+
 from .... import _bridge
 from ....common import exceptions as exc
 from . import _scroll_end
@@ -89,6 +91,10 @@ def perform(driver, sources) -> None:
     ticks = [[(d, a[i]) for d, a in sources if i < len(a)] for i in range(length)]
     try:
         _run(driver, ticks)
+    except Interrupted:
+        # A dialog opened during the chain: the command ends there and the dialog stays for the next one, as Marionette ends a
+        # command when one opens (`WebElement._engine`, `WebDriver._watch`).
+        return
     except exc.WebDriverException:
         raise
     except Exception as e:

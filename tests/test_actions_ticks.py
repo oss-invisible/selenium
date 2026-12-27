@@ -249,6 +249,19 @@ def test_a_scroll_hears_the_page_before_its_first_notch_and_waits_after_its_last
     assert [e[0] for e in d.log] == ["listen", "wheel", "wait", "Runtime.callFunction", "Runtime.disposeObject"]
 
 
+def test_a_dialog_that_opens_during_a_chain_ends_it_as_marionette_does():
+    """The core raises `Interrupted` for a gesture a dialog cut (`_stroke.Stroke.finish`, invisible_core): the chain ends
+    there, without an error, and the dialog stays for the next command."""
+    d, asked = Driver(), []
+
+    def wheel(dx, dy, **kwargs):
+        asked.append(dy)
+        raise Interrupted("Page.dialogOpened", {})
+
+    d.page.actions.wheel = wheel
+    ActionChains(d).scroll_by_amount(0, 90).scroll_by_amount(0, 60).perform()
+    assert asked == [90]
+
 def test_the_event_firing_driver_wants_a_driver():
     with pytest.raises(exc.WebDriverException):
         EventFiringWebDriver(Driver(), AbstractEventListener())

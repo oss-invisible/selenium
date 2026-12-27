@@ -4,6 +4,7 @@
 
 ### Fixed
 - A scroll by an amount turns the wheel the nearest whole number of notches: 200 px are two, where they were three.
+- A dialog that opens in the middle of a chain of actions ends the chain without an error.
 
 ## [79.14.0] - 2026-12-25
 

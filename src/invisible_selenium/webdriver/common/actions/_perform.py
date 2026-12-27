@@ -104,6 +104,9 @@ def perform(driver, sources) -> None:
 def _run(driver, ticks) -> None:
     index = 0
     while index < len(ticks):
+        # A dialog that opened while no command was waiting (during a pause): what the next tick writes would get no reply.
+        if driver._pending_dialog(driver._page) is not None:
+            return
         taken, text = _typed_run(ticks, index)
         if taken:
             _bridge.type_keys(driver._current_page().actions, text, sticky=False)

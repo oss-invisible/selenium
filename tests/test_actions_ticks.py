@@ -74,9 +74,14 @@ class Driver:
         self.page.context = SimpleNamespace(pages=[self.page])  # the tab is open
         self.page.lifecycle = SimpleNamespace(main_frame=None)  # no document: a scroll has nothing to hear
         self._timeouts = SimpleNamespace(page_load=300)
+        self._page = self.page
+        self.dialog = None
 
     def _check_alert(self):
         pass
+
+    def _pending_dialog(self, page):
+        return self.dialog
 
     def _current_page(self):
         return self.page
@@ -257,6 +262,20 @@ def test_a_dialog_that_opens_during_a_chain_ends_it_as_marionette_does():
     def wheel(dx, dy, **kwargs):
         asked.append(dy)
         raise Interrupted("Page.dialogOpened", {})
+
+    d.page.actions.wheel = wheel
+    ActionChains(d).scroll_by_amount(0, 90).scroll_by_amount(0, 60).perform()
+    assert asked == [90]
+
+
+def test_a_dialog_that_opens_between_two_ticks_ends_the_chain_there():
+    """A dialog that opens while no command is waiting (during a pause): the next tick would be written after the event and
+    no reply would come back, so the chain ends before it writes, as Marionette's does."""
+    d, asked = Driver(), []
+
+    def wheel(dx, dy, **kwargs):
+        asked.append(dy)
+        d.dialog = {"dialogId": "1", "type": "alert"}
 
     d.page.actions.wheel = wheel
     ActionChains(d).scroll_by_amount(0, 90).scroll_by_amount(0, 60).perform()

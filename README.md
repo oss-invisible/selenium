@@ -57,7 +57,7 @@ uv add invisible-selenium
 uv run invisible-selenium fetch
 ```
 
-Then, once per machine, get your free personal key: the browser starts only with one.
+Then, once per machine, get your free personal key: the browser takes commands only with one.
 
 ```bash
 uv run invisible-selenium key
@@ -124,7 +124,7 @@ invisible-selenium key        # show what is tracked, then get your personal key
 
 ## Tracking
 
-This version starts only with a personal key, and a key turns tracking on: a diary of the commands your script sends to the
+The browser takes commands only with a personal key, and a key turns tracking on: a diary of the commands your script sends to the
 browser, sent to the project's server when the browser closes. It is tied to your email address and can be used to report
 misuse, including to the police.
 

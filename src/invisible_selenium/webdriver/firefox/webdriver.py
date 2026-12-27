@@ -33,6 +33,7 @@ from ..._humanize import ENGINE_BINARY, resolve_cursor_engine
 from invisible_core.juggler.instance import launch as launch_engine
 from invisible_core.process import reap_session
 from ..._reaper import SessionToken
+from ..._version import TRACKING_CLIENT
 from ...common import exceptions as exc
 from ..remote.webdriver import WebDriver as RemoteWebDriver
 from .options import Options
@@ -234,7 +235,8 @@ class WebDriver(_session.CommonLaunch, RemoteWebDriver):
             str(executable), prefs=prefs,
             profile_dir=str(self._profile_dir) if self._profile_dir else None,
             env=env, args=self._extra_args, headless=true_headless,
-            proxy=engine_proxy, exit=self._exit, seed=self.seed)
+            proxy=engine_proxy, exit=self._exit, seed=self.seed,
+            client=TRACKING_CLIENT)
         self._engine_browser = browser
         # Free post-launch wire check: the version comes from the engine
         # itself, so a hand-edited application.ini cannot pass it.

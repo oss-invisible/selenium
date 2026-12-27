@@ -52,13 +52,15 @@ _LEAKS = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV",
           "INVPW_SESSION_TOKEN", "INVPW_DESKTOP", "STEALTHFOX_WEBRTC_DISABLE_IPV6",
           "STEALTHFOX_SECURITY_STATE", "STEALTHFOX_WEBRTC_NETWORK",
           "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "STEALTHFOX_WINDOWS_VERSION",
-          "STEALTHFOX_EXIT_HAS_NO_IPV4", "STEALTHFOX_PINGSENDER_ROUTE")
+          "STEALTHFOX_EXIT_HAS_NO_IPV4", "STEALTHFOX_PINGSENDER_ROUTE",
+          "INVISIBLE_TRACKING_DIR", "INVISIBLE_KEY", "INVISIBLE_TRACKING_SERVER", "INVISIBLE_TRACKING_CLIENT")
 
 
-def _run(cmd, *, timeout: int = 600, env=None, cwd=None):
+def _run(cmd, *, timeout: int = 600, env=None, cwd=None, extra=None):
     env = dict(os.environ if env is None else env)
     for k in _LEAKS:
         env.pop(k, None)
+    env.update(extra or {})   # what the test itself gives the project
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True,
                        timeout=timeout, env=env, cwd=str(cwd) if cwd else None)
     if r.returncode != 0:
@@ -176,8 +178,19 @@ def test_the_block_asks_for_the_python_the_package_needs():
     assert len(init) == 1 and f'--python "{floor}"' in init[0], (init, floor)
 
 
-def test_the_project_drives_a_browser(project_python: Path, cache_env: dict):
+@pytest.fixture(scope="module")
+def tracking_key(project_python: Path, workspace: Path) -> dict:
+    """The key a browser of this version starts with, made by the project's own python: `_LEAKS` keeps the one of this
+    machine out."""
+    uv = _home_bin(workspace / "home") / ("uv.exe" if os.name == "nt" else "uv")
+    _run([uv, "pip", "install", "--python", project_python, "cryptography>=42"], timeout=300)
+    made = workspace / "tracking-key"
+    _run([project_python, "-m", "invisible_core.testing.tracking", made], timeout=60)
+    return {"INVISIBLE_TRACKING_DIR": str(made)}
+
+
+def test_the_project_drives_a_browser(project_python: Path, cache_env: dict, tracking_key: dict):
     """What somebody's first script does, from the project the block made: the
     engine the block fetched starts and loads a page."""
-    out = _run([project_python, "-c", "from invisible_selenium import webdriver\nd = webdriver.Firefox(headless=True)\ntry:\n    d.get('data:text/html,<title>way in</title>')\n    print('TITLE', d.title)\nfinally:\n    d.quit()\n"], env=cache_env, timeout=300)
+    out = _run([project_python, "-c", "from invisible_selenium import webdriver\nd = webdriver.Firefox(headless=True)\ntry:\n    d.get('data:text/html,<title>way in</title>')\n    print('TITLE', d.title)\nfinally:\n    d.quit()\n"], env=cache_env, timeout=300, extra=tracking_key)
     assert "TITLE way in" in out.stdout, out.stdout + out.stderr

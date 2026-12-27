@@ -126,6 +126,19 @@ def test_a_scroll_by_amount_returns_at_its_end(driver, site):
         assert first == still and still > 0
 
 
+@pytest.mark.parametrize("amount", [100, 200, 500])
+def test_a_scroll_by_amount_turns_the_nearest_whole_number_of_notches(driver, site, amount):
+    """What a notch is worth is the page's, so the page says it (`deltaY`), and the count follows from it."""
+    driver.get(site + "tall")
+    driver.execute_script("window.deltas = []; addEventListener('wheel', e => deltas.push(e.deltaY), {passive: true})")
+    ActionChains(driver).scroll_by_amount(0, amount).perform()
+    _, still = at_once_and_still(lambda: page_y(driver))
+    deltas = driver.execute_script("return window.deltas")
+    assert deltas and len(set(deltas)) == 1 and deltas[0] > 0
+    assert len(deltas) == max(1, int(amount / deltas[0] + 0.5))
+    assert still == pytest.approx(sum(deltas), abs=len(deltas))
+
+
 def test_a_scroll_to_an_element_returns_at_its_end(driver, site):
     for _ in range(TIMES):
         driver.get(site + "far")

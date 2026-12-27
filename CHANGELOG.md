@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- A scroll by an amount turns the wheel the nearest whole number of notches: 200 px are two, where they were three.
+
 ## [79.14.0] - 2026-12-25
 
 Requires invisible-core 79.93.0, on the engine firefox-79 (Firefox 159.0). The same seed gives the same screen, GPU and

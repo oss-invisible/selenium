@@ -52,7 +52,6 @@ INSTALLS = (
     ("pip",),
     (".[dev]",),                  # the unit and e2e jobs
     (".[dev]", "ruff"),           # the short check
-    ("pip", "build", "twine"),    # the wheel and sdist
     ("build-system",),            # the isolated environment that builds the tree: `python -m build`, an editable install
     ("pip", "pytest"),            # the harness of the install as a user
     ("selenium==4.51.0", "pytest==9.1.1", "pytest-instafail==0.5.0", "pytest-mock==3.16.0", "pytest-trio==0.8.0",

@@ -10,9 +10,10 @@ a wheel scrolls in notches.
 """
 from __future__ import annotations
 
-import random
 import time
 from typing import NamedTuple, Optional
+
+from invisible_core.juggler.connection import Interrupted
 
 from .... import _bridge
 from ....common import exceptions as exc
@@ -90,6 +91,10 @@ def perform(driver, sources) -> None:
     ticks = [[(d, a[i]) for d, a in sources if i < len(a)] for i in range(length)]
     try:
         _run(driver, ticks)
+    except Interrupted:
+        # A dialog opened during the chain: the command ends there and the dialog stays for the next one, as Marionette ends a
+        # command when one opens (`WebElement._engine`, `WebDriver._watch`).
+        return
     except exc.WebDriverException:
         raise
     except Exception as e:
@@ -99,6 +104,9 @@ def perform(driver, sources) -> None:
 def _run(driver, ticks) -> None:
     index = 0
     while index < len(ticks):
+        # A dialog that opened while no command was waiting (during a pause): what the next tick writes would get no reply.
+        if driver._pending_dialog(driver._page) is not None:
+            return
         taken, text = _typed_run(ticks, index)
         if taken:
             _bridge.type_keys(driver._current_page().actions, text, sticky=False)
@@ -327,19 +335,12 @@ def _scroll_into_view(element) -> None:
 
 
 def _wheel(actions, dx: float, dy: float) -> None:
-    """A scroll as notches, not one jump.
+    """A scroll by an amount, as the notches of a mouse wheel.
 
-    ⛔ A WHEEL MOVES IN STEPS. One event carrying a thousand pixels is not
-    something a wheel produces; the delta is split into notches of about a
-    hundred pixels with a short, varying gap between them, from a stream
-    seeded by the session so a replayed seed scrolls the same way."""
-    seed = getattr(actions, "session_seed", None)
-    rng = random.Random(seed if seed is not None else 0)
-    steps = max(1, int(max(abs(dx), abs(dy)) // 100) + 1)
-    for i in range(steps):
-        actions.wheel(dx / steps, dy / steps)
-        if i < steps - 1:
-            time.sleep(rng.uniform(0.018, 0.045))
+    ⛔ THE SERIES IS THE CORE'S. `Actions.wheel` sends the nearest whole number of notches, at least one, of what the page
+    says a notch is worth, with the session's hand on the mouse and inside its time budget. A split here before the call
+    gave each part at least one notch: 200 px were three."""
+    actions.wheel(dx, dy, plan=actions.hand_plan(), budget_s=actions.motion_budget_s or 0.0)
 
 
 def release(driver) -> None:

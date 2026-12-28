@@ -35,6 +35,8 @@ class Keyboard:
 
 
 class Actions:
+    motion_budget_s = 2.5
+
     def __init__(self):
         self.log = []
         self.keyboard = Keyboard(self.log)
@@ -56,8 +58,11 @@ class Actions:
     def mouse_up(self, *, button, clicks):
         self.log.append(("mouseup", button, clicks))
 
-    def wheel(self, dx, dy):
-        self.log.append(("wheel", dx, dy))
+    def hand_plan(self):
+        return "the hand"
+
+    def wheel(self, dx, dy, *, plan=None, budget_s=0.0):
+        self.log.append(("wheel", dx, dy, plan, budget_s))
 
     def _type(self, text):
         self.log.append(("type", text))
@@ -69,9 +74,14 @@ class Driver:
         self.page.context = SimpleNamespace(pages=[self.page])  # the tab is open
         self.page.lifecycle = SimpleNamespace(main_frame=None)  # no document: a scroll has nothing to hear
         self._timeouts = SimpleNamespace(page_load=300)
+        self._page = self.page
+        self.dialog = None
 
     def _check_alert(self):
         pass
+
+    def _pending_dialog(self, page):
+        return self.dialog
 
     def _current_page(self):
         return self.page
@@ -187,11 +197,21 @@ def test_pen_properties_on_a_mouse_are_refused_by_name():
         builder.perform()
 
 
-def test_scrolling_goes_in_notches():
+def test_a_scroll_is_one_series_of_the_core():
+    """The notches of a scroll are the core's: `Actions.wheel` sends max(1, int(distance / notch + 0.5)) of them, a notch
+    being what the page says one is worth (`_notches`, juggler/actions.py of invisible_core). A second series here sent a
+    third notch for 200 px, so the amount goes down whole, with the session's hand and time budget."""
     d = Driver()
-    ActionChains(d).scroll_by_amount(0, 250).perform()
-    assert [e[0] for e in d.log] == ["wheel"] * 3
-    assert sum(e[2] for e in d.log) == pytest.approx(250)
+    ActionChains(d).scroll_by_amount(0, 200).perform()
+    assert d.log == [("wheel", 0, 200, "the hand", 2.5)]
+
+
+def test_a_scroll_without_a_hand_has_no_plan_and_no_budget():
+    d = Driver()
+    d.page.actions.motion_budget_s = None
+    d.page.actions.hand_plan = lambda: None
+    ActionChains(d).scroll_by_amount(-30, 0).perform()
+    assert d.log == [("wheel", -30, 0, None, 0.0)]
 
 
 class Heard:
@@ -231,9 +251,35 @@ def test_a_scroll_hears_the_page_before_its_first_notch_and_waits_after_its_last
     d.page.actions._hit_point = lambda frame, point: point
     d.page.injected = Heard(d.log, over)
     ActionChains(d).scroll_by_amount(0, 250).perform()
-    assert [e[0] for e in d.log] == ["listen"] + ["wheel"] * 3 + [
-        "wait", "Runtime.callFunction", "Runtime.disposeObject"]
+    assert [e[0] for e in d.log] == ["listen", "wheel", "wait", "Runtime.callFunction", "Runtime.disposeObject"]
 
+
+def test_a_dialog_that_opens_during_a_chain_ends_it_as_marionette_does():
+    """The core raises `Interrupted` for a gesture a dialog cut (`_stroke.Stroke.finish`, invisible_core): the chain ends
+    there, without an error, and the dialog stays for the next command."""
+    d, asked = Driver(), []
+
+    def wheel(dx, dy, **kwargs):
+        asked.append(dy)
+        raise Interrupted("Page.dialogOpened", {})
+
+    d.page.actions.wheel = wheel
+    ActionChains(d).scroll_by_amount(0, 90).scroll_by_amount(0, 60).perform()
+    assert asked == [90]
+
+
+def test_a_dialog_that_opens_between_two_ticks_ends_the_chain_there():
+    """A dialog that opens while no command is waiting (during a pause): the next tick would be written after the event and
+    no reply would come back, so the chain ends before it writes, as Marionette's does."""
+    d, asked = Driver(), []
+
+    def wheel(dx, dy, **kwargs):
+        asked.append(dy)
+        d.dialog = {"dialogId": "1", "type": "alert"}
+
+    d.page.actions.wheel = wheel
+    ActionChains(d).scroll_by_amount(0, 90).scroll_by_amount(0, 60).perform()
+    assert asked == [90]
 
 def test_the_event_firing_driver_wants_a_driver():
     with pytest.raises(exc.WebDriverException):

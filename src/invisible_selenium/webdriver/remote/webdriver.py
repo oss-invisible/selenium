@@ -405,6 +405,7 @@ class WebDriver:
         self._check_alert()
         page = self._current_page()
         began = time.monotonic()
+        before = page.lifecycle.mark(page.main_frame_id)
         try:
             page.lifecycle.goto(url, frame_id=page.main_frame_id,
                                 until=_LOAD_STATE[self._page_load_strategy],
@@ -412,7 +413,7 @@ class WebDriver:
         except NavigationError as e:
             if not _waited_through(e):
                 raise exc.WebDriverException("Reached error page: %s" % e) from None
-            self._await_after_a_stop(page, began, e.navigation)
+            self._await_after_a_stop(page, began, e.navigation, before.commits)
         except Interrupted:
             # A dialog opened while the page loaded: Marionette's wait ends
             # there (`navigate.sys.mjs`, `onPromptOpened`) and the dialog
@@ -425,7 +426,8 @@ class WebDriver:
             raise _bridge.translate(e) from None
         self._frame = None
 
-    def _await_after_a_stop(self, page, began: float, stopped: Optional[str]) -> None:
+    def _await_after_a_stop(self, page, began: float, stopped: Optional[str],
+                            commits: int) -> None:
         """What Marionette does when the page being left stops the navigation
         (`document.open()`, `window.stop()`) or another document takes the page
         before ours commits (a `location.replace`, a form submit, going back):
@@ -460,7 +462,14 @@ class WebDriver:
 
         ⛔ AND THE SAME-DOCUMENT COUNT IS READ AFTER A ROUND TRIP TO THE PAGE
         (`_mark_after_a_stop`): a `document.open()` moves it, and read before
-        that change has been reported it would end the wait at once."""
+        that change has been reported it would end the wait at once.
+
+        ⛔ THE DOCUMENTS ARE COUNTED FROM BEFORE THE COMMAND (`commits`), never
+        from here and never from zero. The core waits for the first one
+        committed after that count: from zero it is the page the frame already
+        had, and `get` returns on it at once; from
+        here it misses a replacement that committed before the round trip. After
+        a second stop the count moves past every document already judged."""
         limit = self._timeouts.page_load
 
         def left():
@@ -471,7 +480,7 @@ class WebDriver:
             try:
                 now = self._mark_after_a_stop(page, page.main_frame_id, left())
                 since = NavigationMark(stopped, now.same_document,
-                                       now.interruptions)
+                                       now.interruptions, commits)
                 state = _LOAD_STATE[self._page_load_strategy]
                 frame = page.lifecycle.frame(page.main_frame_id)
                 if (stopped is not None and frame is not None
@@ -490,8 +499,11 @@ class WebDriver:
             except NavigationError as e:
                 if not _waited_through(e):
                     raise exc.WebDriverException("Reached error page: %s" % e) from None
-                # Stopped again: Marionette's wait goes on the same way.
+                # Stopped again: Marionette's wait goes on the same way. The
+                # core raises only while the stopped document is the frame's
+                # own, so everything committed by now has been judged.
                 stopped = e.navigation
+                commits = page.lifecycle.mark(page.main_frame_id).commits
             except Interrupted:
                 return
             except (TimeoutError, ContextDestroyed):

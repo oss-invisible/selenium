@@ -86,7 +86,7 @@ jobs:
         with: { fetch-depth: 1, persist-credentials: false }
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: '3.11' }
-      - uses: oss-invisible/core/.github/actions/engine-candidate@b92025553d5af067bfa2dea9d9d8b0c007150454
+      - uses: oss-invisible/core/.github/actions/engine-candidate@46815fde2e404c2c40e23403181e308727a850f4
         id: engine
       - name: The judge and its exceptions, from the base
         env:
@@ -132,7 +132,13 @@ jobs:
             git fetch -q --depth 1 --filter=blob:none https://github.com/SeleniumHQ/selenium "$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/official_suite/SHA")" && break
             [ "$attempt" = 3 ] && exit 1; sleep 10
           done
-          git checkout -q FETCH_HEAD
+          # a partial clone: the checkout fetches the files it brings in, and nothing else tries that fetch again
+          for attempt in 1 2 3; do
+            if [ $attempt = 3 ]; then export GIT_HTTP_LOW_SPEED_LIMIT=1000; fi
+            git checkout -q FETCH_HEAD && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 15
+          done
           git log -1 --format=%H
       - name: What the tests of the suite import
         # The stock package is on both sides: the bench helpers of the suite (HARNESS of plugin_ours.py) are taken from it.
@@ -147,8 +153,13 @@ jobs:
             git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$T/core" && break
             [ "$attempt" = 3 ] && exit 1; sleep 10
           done
-          (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
-            && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)
+          (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/)
+          for attempt in 1 2 3; do
+            if [ $attempt = 3 ]; then export GIT_HTTP_LOW_SPEED_LIMIT=1000; fi
+            git -C "$T/core" checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 15
+          done
           python "$T/core/scripts/retail/firefox_build.py" fetch --version 159.0 --work "$T/retail"
           if [ "$RUNNER_OS" = Windows ]; then
             asset=geckodriver-v0.37.1-win64.zip; sum=dfed9315abe8d2fbc1b6161a2ee8002452e79cf05ee92fdc653a4e26bc35edd8; exe=geckodriver.exe

@@ -117,6 +117,16 @@ def painted(driver):
                                 "requestAnimationFrame(() => requestAnimationFrame(() => done()))")
 
 
+def listen_for_the_wheel(driver):
+    """Mark the current document when a wheel reaches it. The mark is in the DOM, which every script sees."""
+    driver.execute_script("addEventListener('wheel', () => { document.documentElement.dataset.wheel = 'heard' },"
+                          " {passive: true})")
+
+
+def wheel_heard(driver):
+    return driver.execute_script("return document.documentElement.dataset.wheel") == "heard"
+
+
 def test_a_scroll_by_amount_returns_at_its_end(driver, site):
     for _ in range(TIMES):
         driver.get(site + "tall")
@@ -186,20 +196,27 @@ def test_a_scroll_in_a_frame_of_another_site_returns_at_its_end(driver, site, fr
 @pytest.mark.parametrize("where", ["box", "frame"])
 def test_a_box_that_keeps_its_scroll_leaves_the_page_where_it_is(driver, site, where):
     """The counter case of the two above: the same steps over a box or a frame that keeps what it does not use
-    (``overscroll-behavior: contain``), and the page under it does not move."""
+    (``overscroll-behavior: contain``), and the page under it does not move. A wheel that never came leaves the page
+    there too, so the document under the pointer must have had it."""
     driver.get(site + ("box" if where == "box" else "framed-contained"))
     target = driver.find_element(By.ID, "box" if where == "box" else "f")
     if where == "box":
         driver.execute_script("arguments[0].style.overscrollBehavior = 'contain';"
                               "arguments[0].scrollTop = 99999", target)
+        listen_for_the_wheel(driver)
         painted(driver)
     else:
         driver.switch_to.frame(target)
         driver.execute_script("window.scrollTo(0, 99999)")
+        listen_for_the_wheel(driver)
         painted(driver)
         driver.switch_to.default_content()
     ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(target), 0, 200).perform()
     assert at_once_and_still(lambda: page_y(driver)) == (0, 0)
+    if where == "frame":
+        driver.switch_to.frame(target)
+    assert wheel_heard(driver)
+    driver.switch_to.default_content()
 
 
 def test_a_scroll_that_moves_nothing_returns(driver, site):

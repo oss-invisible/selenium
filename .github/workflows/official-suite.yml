@@ -24,10 +24,21 @@ permissions:
   contents: read
   actions: read
 
+env:
+  # git gives up a transfer that crawls (under LIMIT bytes a second for TIME seconds), and actions/checkout tries it again: without this, one fetch
+  # the server never answers, or answers very slowly, holds its job until the time limit. Under 50 kB/s for 60 s a slow fetch is let finish; a job
+  # of ten minutes or less says its own tighter values (the test of stalled git fetches reads every job for them).
+  GIT_HTTP_LOW_SPEED_LIMIT: "50000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
+
 jobs:
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      # a job this short does not live through a crawling fetch: given up under 500 kB/s for 20 s, then tried again
+      GIT_HTTP_LOW_SPEED_LIMIT: "500000"
+      GIT_HTTP_LOW_SPEED_TIME: "20"
     outputs:
       sides: ${{ steps.plan.outputs.sides }}
       base: ${{ steps.base.outputs.base }}
@@ -53,7 +64,7 @@ jobs:
   # The Ubuntu packages of the Linux parts, read from the archive once per runner image and list, never by the parts themselves.
   linux-deps:
     needs: plan
-    uses: oss-invisible/playwright/.github/workflows/linux-deps.yml@8ee20f2426daa3f4d8772e27890353c0e1934046
+    uses: oss-invisible/playwright/.github/workflows/linux-deps.yml@634951419f99e72bb7cf1d49fe105a8b38c938b5
     with:
       name: official
       packages: xvfb
@@ -128,7 +139,13 @@ jobs:
             git fetch -q --depth 1 --filter=blob:none https://github.com/SeleniumHQ/selenium "$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/official_suite/SHA")" && break
             [ "$attempt" = 3 ] && exit 1; sleep 10
           done
-          git checkout -q FETCH_HEAD
+          # a partial clone: the checkout fetches the files it brings in, and nothing else tries that fetch again
+          for attempt in 1 2 3; do
+            if [ $attempt = 3 ]; then export GIT_HTTP_LOW_SPEED_LIMIT=1000; fi
+            git checkout -q FETCH_HEAD && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 15
+          done
           git log -1 --format=%H
       - name: What the tests of the suite import
         # The stock package is on both sides: the bench helpers of the suite (HARNESS of plugin_ours.py) are taken from it.
@@ -143,8 +160,13 @@ jobs:
             git clone -q --filter=blob:none --no-checkout https://github.com/oss-invisible/core "$T/core" && break
             [ "$attempt" = 3 ] && exit 1; sleep 10
           done
-          (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/ \
-            && git checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e)
+          (cd "$T/core" && MSYS2_ARG_CONV_EXCL='*' git sparse-checkout set --no-cone /scripts/retail/ /captures/runner/)
+          for attempt in 1 2 3; do
+            if [ $attempt = 3 ]; then export GIT_HTTP_LOW_SPEED_LIMIT=1000; fi
+            git -C "$T/core" checkout -q 826246268ecb23ce078c4be21f2cd56d27bae73e && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 15
+          done
           python "$T/core/scripts/retail/firefox_build.py" fetch --version 159.0 --work "$T/retail"
           if [ "$RUNNER_OS" = Windows ]; then
             asset=geckodriver-v0.37.1-win64.zip; sum=dfed9315abe8d2fbc1b6161a2ee8002452e79cf05ee92fdc653a4e26bc35edd8; exe=geckodriver.exe
@@ -195,6 +217,10 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      # a job this short does not live through a crawling fetch: given up under 500 kB/s for 20 s, then tried again
+      GIT_HTTP_LOW_SPEED_LIMIT: "500000"
+      GIT_HTTP_LOW_SPEED_TIME: "20"
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with: { fetch-depth: 1, persist-credentials: false }

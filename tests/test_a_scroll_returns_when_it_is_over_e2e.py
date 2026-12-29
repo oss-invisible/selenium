@@ -3,6 +3,9 @@
 The wheel returns once the page has the event, and the page scrolls after that. Until now the scrolls of
 `ActionChains` returned mid way: a page that ends 119 px down read 30 to 118 right after the call. Each case reads the
 position at once, then once it has held still, and the two must be the same.
+
+A scroll a script makes is on the screen only after the next paint. A wheel that leaves before it lands where the
+box or the frame was before that scroll, in stock Firefox too, so a case that scrolls by script waits for the paint.
 """
 from __future__ import annotations
 
@@ -30,6 +33,8 @@ PAGES = {
     "/far": "<div style='height:3000px'></div><p id=far>far</p><div style='height:3000px'></div>",
     "/box": BOX + TALL,
     "/framed": "<iframe id=f width=400 height=300 src='http://localhost:{port}/tall'></iframe>" + TALL,
+    "/framed-contained": "<iframe id=f width=400 height=300 src='http://localhost:{port}/contained'></iframe>" + TALL,
+    "/contained": "<style>html{overscroll-behavior:contain}</style>" + TALL,
     "/closed": "<div id=host style='width:300px'><div style='height:2000px'></div></div><script>"
                "const root = host.attachShadow({mode: 'closed'});"
                "root.innerHTML = \"<div style='overflow:auto;height:200px;width:300px'><slot></slot></div>\";"
@@ -106,6 +111,22 @@ def box_top(driver):
     return driver.execute_script("return document.getElementById('box').scrollTop")
 
 
+def painted(driver):
+    """Return once the current document has painted what a script just did to it: two animation frames."""
+    driver.execute_async_script("const done = arguments[arguments.length - 1];"
+                                "requestAnimationFrame(() => requestAnimationFrame(() => done()))")
+
+
+def listen_for_the_wheel(driver):
+    """Mark the current document when a wheel reaches it. The mark is in the DOM, which every script sees."""
+    driver.execute_script("addEventListener('wheel', () => { document.documentElement.dataset.wheel = 'heard' },"
+                          " {passive: true})")
+
+
+def wheel_heard(driver):
+    return driver.execute_script("return document.documentElement.dataset.wheel") == "heard"
+
+
 def test_a_scroll_by_amount_returns_at_its_end(driver, site):
     for _ in range(TIMES):
         driver.get(site + "tall")
@@ -148,6 +169,7 @@ def test_a_box_at_its_end_returns_when_the_page_has_stopped(driver, site):
         driver.get(site + "box")
         box = driver.find_element(By.ID, "box")
         driver.execute_script("arguments[0].scrollTop = 99999", box)
+        painted(driver)
         ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(box), 0, 200).perform()
         first, still = at_once_and_still(lambda: page_y(driver))
         assert first == still and still > 0
@@ -161,6 +183,7 @@ def test_a_scroll_in_a_frame_of_another_site_returns_at_its_end(driver, site, fr
         if frame_at_its_end:
             driver.switch_to.frame(frame)
             driver.execute_script("window.scrollTo(0, 99999)")
+            painted(driver)
             driver.switch_to.default_content()
         ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(frame), 0, 200).perform()
         if not frame_at_its_end:
@@ -168,6 +191,32 @@ def test_a_scroll_in_a_frame_of_another_site_returns_at_its_end(driver, site, fr
         first, still = at_once_and_still(lambda: page_y(driver))
         assert first == still and still > 0
         driver.switch_to.default_content()
+
+
+@pytest.mark.parametrize("where", ["box", "frame"])
+def test_a_box_that_keeps_its_scroll_leaves_the_page_where_it_is(driver, site, where):
+    """The counter case of the two above: the same steps over a box or a frame that keeps what it does not use
+    (``overscroll-behavior: contain``), and the page under it does not move. A wheel that never came leaves the page
+    there too, so the document under the pointer must have had it."""
+    driver.get(site + ("box" if where == "box" else "framed-contained"))
+    target = driver.find_element(By.ID, "box" if where == "box" else "f")
+    if where == "box":
+        driver.execute_script("arguments[0].style.overscrollBehavior = 'contain';"
+                              "arguments[0].scrollTop = 99999", target)
+        listen_for_the_wheel(driver)
+        painted(driver)
+    else:
+        driver.switch_to.frame(target)
+        driver.execute_script("window.scrollTo(0, 99999)")
+        listen_for_the_wheel(driver)
+        painted(driver)
+        driver.switch_to.default_content()
+    ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(target), 0, 200).perform()
+    assert at_once_and_still(lambda: page_y(driver)) == (0, 0)
+    if where == "frame":
+        driver.switch_to.frame(target)
+    assert wheel_heard(driver)
+    driver.switch_to.default_content()
 
 
 def test_a_scroll_that_moves_nothing_returns(driver, site):

@@ -108,17 +108,7 @@ _KEYBOARD_FOCUS = _with_dom("""
   const c = container(el);
   if (!inView(c)) scrollIntoView(c);
   if (c.localName === 'body' || c === doc.documentElement) return 'ok';
-  if (doc.activeElement !== c) {
-    c.focus();
-    if (doc.activeElement !== c) return pp(el);
-    const text = c.localName === 'textarea' || (c.localName === 'input' && c.type === 'text');
-    if (text) {
-      if (c.selectionEnd === 0) { const n = c.value.length; c.setSelectionRange(n, n); }
-    } else if (c.isContentEditable) {
-      win.getSelection().setPosition(c, c.childNodes.length);
-    }
-  }
-  return 'ok';
+  return (c.getRootNode().activeElement === c && doc.hasFocus()) || focusAtEnd(c) ? 'ok' : pp(el);
 """)
 
 #: Marionette's `webdriverClickElement` up to the click (interaction.sys.mjs,
@@ -302,7 +292,7 @@ class WebElement(metaclass=ABCMeta):
                 "The element reference is stale; either its node has been "
                 "removed from the document or the document has changed")
 
-    def _call(self, declaration: str, *args, by_value: bool = True):
+    def _call(self, declaration: str, *args, by_value: bool = True, own_task: bool = False):
         """Run `declaration(el, *args)` in the utility world, by value.
 
         A node that left the document is stale, and the check rides in the
@@ -315,7 +305,7 @@ class WebElement(metaclass=ABCMeta):
                      else {"value": a} for a in args]
         remote = self._engine(
             self._page.injected.call_raw, self._ctx, wrapped,
-            [{"objectId": self._oid}] + converted, by_value=by_value)
+            [{"objectId": self._oid}] + converted, by_value=by_value, own_task=own_task)
         if remote is None:
             return None  # a dialog opened while it read
         value = remote.get("value") or {}
@@ -709,7 +699,7 @@ class WebElement(metaclass=ABCMeta):
         # got the text in front of its value. Selenium appends, and refuses an
         # element that cannot take the keys instead of typing them wherever
         # the focus happens to be (see `_KEYBOARD_FOCUS`).
-        said = self._call(_KEYBOARD_FOCUS)
+        said = self._call(_KEYBOARD_FOCUS, own_task=True)
         if said != "ok":
             raise exc.ElementNotInteractableException(
                 "Element %s is not reachable by keyboard" % said)

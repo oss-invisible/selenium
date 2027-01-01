@@ -6,8 +6,11 @@ replaces the one it went to, so a script waiting on a promise when its page
 navigated is refused in the same words as one that never ran, and the engine's
 other answer ("Execution context was destroyed!") says outright that it ran.
 0.3.6 sent a refused script again into the new document, which ran it twice.
-Marionette never sends `executeScript` again and answers null
-(`NO_RETRY_METHODS`, `MarionetteCommandsParent.sys.mjs`).
+Marionette never sends `executeScript` again (`NO_RETRY_METHODS`,
+`MarionetteCommandsParent.sys.mjs`). What it answers is what geckodriver says
+on retail Firefox 162: "Document was unloaded", by the script's own `unload`
+listener (`evaluate.sys.mjs`), and null only for a frame removed from the
+process of its parent, which is gone before it can answer.
 
 The core's REAL `InjectedScript` runs here, over a transport that answers a
 call aimed at a context that has gone with Juggler's own words, so what turns
@@ -80,6 +83,10 @@ class _Page:
     def __init__(self, injected):
         self.injected = injected
         self.context = SimpleNamespace(pages=[self])  # the tab is open
+        #: The frame left the page (`Page.frameDetached`).
+        self.frame_left = False
+        self.lifecycle = SimpleNamespace(
+            frame=lambda frame_id: None if self.frame_left else object())
 
 
 def _driver():
@@ -91,14 +98,26 @@ def _driver():
     driver._check_alert = lambda: None
     driver._current_page = lambda: page
     driver._frame_id = lambda: "F"
+    transport.page = page
     return driver, transport
 
 
-@pytest.mark.parametrize("answer", [_REFUSED, _INTERRUPTED],
-                         ids=["refused", "interrupted"])
-def test_a_script_whose_document_went_is_null_and_not_sent_again(answer):
+@pytest.mark.parametrize("answer, frame_left", [(_REFUSED, False), (_INTERRUPTED, False), (_REFUSED, True)],
+                         ids=["navigated, refused", "navigated, interrupted", "removed, another process"])
+def test_a_script_whose_document_went_says_it_was_unloaded_and_is_not_sent_again(answer, frame_left):
     driver, transport = _driver()
     transport.gone["old"] = answer
+    transport.page.frame_left = frame_left
+    with pytest.raises(exc.JavascriptException, match="Document was unloaded"):
+        driver.execute_script("localStorage.runs++")
+    assert transport.calls == ["old"]
+
+
+def test_a_script_of_a_frame_removed_from_the_process_of_its_parent_is_null():
+    """Its own process destroys the call that waits, and the frame has left."""
+    driver, transport = _driver()
+    transport.gone["old"] = _INTERRUPTED
+    transport.page.frame_left = True
     assert driver.execute_script("localStorage.runs++") is None
     assert transport.calls == ["old"]
 

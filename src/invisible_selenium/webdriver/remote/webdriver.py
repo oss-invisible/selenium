@@ -919,8 +919,13 @@ class WebDriver:
                 except ContextDestroyed as e:
                     if any("objectId" in a for a in protocol_args):
                         raise _bridge.translate(e) from None
-                    # Marionette's answer to a script whose document went before it ended, sync or async: the script's own
-                    # `unload` listener says it (`evaluate.sys.mjs`, `unloadHandler`).
+                    # Marionette, for a script whose document went before it ended, sync or async: the script's own `unload`
+                    # listener says so (`evaluate.sys.mjs`, `unloadHandler`). A frame removed from the process of its parent
+                    # is gone before it can answer, and the answer is null: the engine ends the waiting call in that process
+                    # (`Runtime.js`, `destroyExecutionContext`) for a frame that has left. A frame of another site is refused
+                    # in other words.
+                    if "Execution context was destroyed!" in str(e.__cause__) and page.lifecycle.frame(frame_id) is None:
+                        return None
                     raise exc.JavascriptException("Document was unloaded") from None
                 try:
                     return marshal.result(remote)

@@ -5,8 +5,9 @@ document that replaces the one it went to (`SimpleChannel._markAsReady`). A
 script that ran and was waiting on a promise when its page navigated comes
 back refused by the new document, in the same words as a script that never
 ran. 0.3.6 sent such a script again into the new page, which ran it twice;
-Marionette never sends `executeScript` again and answers null
-(`NO_RETRY_METHODS` in `MarionetteCommandsParent.sys.mjs`).
+Marionette never sends `executeScript` again (`NO_RETRY_METHODS` in
+`MarionetteCommandsParent.sys.mjs`), and geckodriver on retail Firefox 162
+answers "Document was unloaded".
 """
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ import threading
 import time
 
 import pytest
+
+from invisible_selenium.common.exceptions import JavascriptException
 
 pytestmark = pytest.mark.e2e
 
@@ -54,11 +57,11 @@ def driver(firefox_binary):
 def test_a_script_whose_page_navigates_while_it_waits_runs_once(driver, site):
     driver.get(site)
     driver.execute_script("localStorage.clear()")
-    result = driver.execute_script(
-        "localStorage.runs = String(Number(localStorage.runs || 0) + 1);"
-        " setTimeout(() => { location.href = '/next'; }, 100);"
-        " return new Promise(() => {});")
-    assert result is None
+    with pytest.raises(JavascriptException, match="Document was unloaded"):
+        driver.execute_script(
+            "localStorage.runs = String(Number(localStorage.runs || 0) + 1);"
+            " setTimeout(() => { location.href = '/next'; }, 100);"
+            " return new Promise(() => {});")
     deadline = time.monotonic() + 20
     while driver.execute_script("return document.title") != "next":
         assert time.monotonic() < deadline, "the page never reached /next"

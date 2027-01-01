@@ -570,9 +570,10 @@ class WebElement(metaclass=ABCMeta):
                     # `Actions.click_at` in its two halves, to read the clock
                     # between the pointer's way there and the button going down.
                     nonlocal pressed
-                    actions._approach_to_press((x, y))
-                    pressed = time.monotonic()
-                    actions._click_at_point((x, y))
+                    with actions.hand.kept():
+                        actions._approach_to_press((x, y))
+                        pressed = time.monotonic()
+                        actions._click_at_point((x, y))
 
                 self._engine(press)
             self._parent._await_click_navigation(self._page, self._frame_id,

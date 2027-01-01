@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional
 from .script_key import ScriptKey
 from ... import _bridge, _serde
 from invisible_core.juggler.connection import Interrupted
+from invisible_core.juggler.deadline import Deadline
 from invisible_core.juggler.injected import ContextDestroyed
 from invisible_core.juggler.lifecycle import (NavigationError, NavigationInterrupted,
                                               NavigationMark)
@@ -280,7 +281,10 @@ class WebDriver:
             raise exc.NoSuchWindowException(str(e)) from None
         self._select_page(page)
         try:
-            page.send("Page.bringToFront", {}, timeout=10)
+            actions = page.actions
+            with actions.hand.kept():
+                actions.hand.front = ""        # asked for, whatever was known
+                actions.hand.take(actions, Deadline(10))
         except Exception:
             pass
 

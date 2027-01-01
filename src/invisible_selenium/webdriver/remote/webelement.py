@@ -567,13 +567,13 @@ class WebElement(metaclass=ABCMeta):
                 actions = self._page.actions
 
                 def press():
-                    # `Actions.click_at` in its two halves, to read the clock
-                    # between the pointer's way there and the button going down.
+                    # The pointer's way there is not the page's time: the load
+                    # is timed from the button, the pointer's last event.
                     nonlocal pressed
-                    with actions.hand.kept():
-                        actions._approach_to_press((x, y))
-                        pressed = time.monotonic()
-                        actions._click_at_point((x, y))
+                    try:
+                        actions.click_at(x, y)
+                    finally:
+                        pressed = time.monotonic() - (actions.pointer_rest_ms() or 0.0) / 1000.0
 
                 self._engine(press)
             self._parent._await_click_navigation(self._page, self._frame_id,
@@ -653,7 +653,7 @@ class WebElement(metaclass=ABCMeta):
                 button._call(_CENTRE)
                 button.click()
             return
-        self._act("press", "Enter")
+        self._act("press", "Enter", once=True)
 
     def clear(self) -> None:
         """Clears the text if it's a text entry element.
@@ -703,7 +703,7 @@ class WebElement(metaclass=ABCMeta):
             for path in files:
                 if not os.path.exists(path):
                     raise exc.InvalidArgumentException("File not found: %s" % path)
-            self._act("set_input_files", files)
+            self._act("set_input_files", files, once=True)
             return
         # ⛔ NOT THE ENGINE'S `focus`: that one is Playwright's, which puts
         # the caret at the START of a field it focuses, so a pre-filled field

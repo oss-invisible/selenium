@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from invisible_core.juggler.keyboard import Hand
 from invisible_selenium.common import exceptions as exc
 from invisible_selenium.webdriver.remote import webelement
 from invisible_selenium.webdriver.remote.webdriver import WebDriver
@@ -44,6 +45,7 @@ def _click(monkeypatch, *, limit, approach_s, load_s, navigates=True):
     page = SimpleNamespace(
         main_frame_id="main", lifecycle=life,
         actions=SimpleNamespace(
+            hand=Hand(),
             _approach_to_press=lambda point: take(approach_s),
             _click_at_point=lambda point: take(load_s)))
     page.context = SimpleNamespace(pages=[page])  # the tab is open

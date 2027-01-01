@@ -919,12 +919,9 @@ class WebDriver:
                 except ContextDestroyed as e:
                     if any("objectId" in a for a in protocol_args):
                         raise _bridge.translate(e) from None
-                    if is_async:
-                        # Marionette's answer to a script whose callback went
-                        # with its document.
-                        raise exc.JavascriptException(
-                            "Document was unloaded") from None
-                    return None
+                    # Marionette's answer to a script whose document went before it ended, sync or async: the script's own
+                    # `unload` listener says it (`evaluate.sys.mjs`, `unloadHandler`).
+                    raise exc.JavascriptException("Document was unloaded") from None
                 try:
                     return marshal.result(remote)
                 except ContextDestroyed:

@@ -20,9 +20,7 @@ def test_locators_are_rewritten_the_way_seleniums_client_does():
 
 
 def test_every_key_constant_maps_to_a_layout_key_or_is_refused_by_name():
-    from invisible_core.juggler.keyboard import Keyboard
-    from invisible_core.juggler._behaviour import PageActs
-    kb = Keyboard(connection=None, session="s", acts=PageActs(1))
+    from invisible_core.juggler.keyboard import LAYOUT_CLOSURE
     for attr in dir(Keys):
         if attr.startswith("_"):
             continue
@@ -36,7 +34,7 @@ def test_every_key_constant_maps_to_a_layout_key_or_is_refused_by_name():
             continue
         if name == "Space":
             continue
-        kb.describe(name)  # raises UnknownKey if the layout lacks it
+        assert name in LAYOUT_CLOSURE, "%s: the layout has no key %r" % (attr, name)
 
 
 class _FakeKeyboard:
@@ -73,6 +71,51 @@ def test_send_keys_modifiers_are_sticky_until_sent_again_null_or_the_end():
     assert a.keyboard.log == [
         ("down", "Control"), ("press", "a"), ("up", "Control"),
         ("type", "bc"), ("down", "Shift"), ("press", "d"), ("up", "Shift")]
+
+
+class _Wire:
+    """The connection under the core's own keyboard: what the page would get."""
+
+    def __init__(self):
+        self.keys = []
+
+    def send(self, method, params, **kw):
+        self.keys.append((params["type"], params["key"], params["code"]))
+        return {}
+
+
+def _on_the_core_s_keyboard(act, layout="us"):
+    from types import SimpleNamespace
+    from invisible_core.juggler._behaviour import PageActs
+    from invisible_core.juggler.keyboard import Keyboard
+    wire = _Wire()
+    keyboard = Keyboard(wire, "s", acts=PageActs(1), layout=layout)
+    act(SimpleNamespace(keyboard=keyboard, _type=keyboard.type))
+    assert not keyboard.pressed and not keyboard.modifiers
+    return [key for kind, key, _ in wire.keys if kind == "keydown"]
+
+
+@pytest.mark.parametrize("text, layout, downs", [
+    (Keys.CONTROL + "a", "us", ["Control", "a"]),
+    (Keys.CONTROL + "A", "us", ["Control", "a"]),
+    (Keys.SHIFT + "c1", "us", ["Shift", "C", "!"]),
+    (Keys.CONTROL + "+", "us", ["Control", "Shift", "+"]),
+    (Keys.ALT + "A", "us", ["Alt", "Shift", "A"]),
+    (Keys.CONTROL + "@", "it", ["Control", "AltGraph", "@"]),
+])
+def test_a_character_under_a_held_modifier_is_the_one_asked_for_with_the_keys_it_takes(text, layout, downs):
+    """On the core's keyboard, by both ways in: `send_keys` and `key_down`. geckodriver sends the character asked for (`"+"`), without the
+    Shift no US keyboard types it without; a person holds it."""
+    from invisible_selenium.webdriver.common.actions import _perform
+
+    def chain(actions):
+        for kind, chars in (("keyDown", text), ("keyUp", reversed(text))):
+            for ch in chars:
+                _perform._key(actions, {"type": kind, "value": ch})
+                if kind == "keyDown" and ch != text[0]:
+                    _perform._key(actions, {"type": "keyUp", "value": ch})
+    assert _on_the_core_s_keyboard(lambda actions: _bridge.type_keys(actions, text, sticky=True), layout) == downs
+    assert _on_the_core_s_keyboard(chain, layout) == downs
 
 
 def test_action_chain_keys_are_pressed_one_by_one():

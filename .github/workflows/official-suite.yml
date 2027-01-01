@@ -50,7 +50,7 @@ jobs:
       - name: The commit this change is compared with
         id: base
         env:
-          REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (github.ref == 'refs/heads/main' && github.event.before) || 'main' }}
+          REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (github.ref == 'refs/heads/main' && github.event.before) || '998da33649e18f13e9e21ea237763c2a380edcf3' }}
         run: |
           for attempt in 1 2 3; do
             git fetch --quiet --depth=1 origin "$REF" && break
@@ -186,6 +186,7 @@ jobs:
         run: |
           python -m pip install .
           python -m pip install "cryptography>=42"
+          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@22d1a1b750e943df591febb0c0cb34c2f8b30543"
           [ -n "${FF:-}" ] || python -m invisible_selenium.cli fetch
           echo "--driver firefox" > "$T/pytest-args"
       - name: A tracking key for the browsers of this job

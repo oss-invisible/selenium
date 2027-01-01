@@ -165,17 +165,6 @@ def key_name(ch: str) -> str:
     return name
 
 
-def _code_of(keyboard, ch: str) -> str:
-    """The physical key that types `ch` on the layout, or `ch` itself."""
-    describe = getattr(keyboard, "describe", None)
-    if describe is None:
-        return ch
-    try:
-        return describe(ch).get("code") or ch
-    except Exception:
-        return ch
-
-
 def type_keys(actions, text: str, *, sticky: bool) -> None:
     """Deliver `text` through the engine keyboard, W3C style.
 
@@ -196,11 +185,12 @@ def type_keys(actions, text: str, *, sticky: bool) -> None:
             # ⛔ A HELD MODIFIER CHANGES WHAT A KEY TYPES: Shift + "c" is "C"
             # and Control + "a" selects everything. Typing the run as text
             # would ignore the modifier, so each character is pressed on its
-            # own and the keyboard resolves it against what is held.
-            # The KEY is pressed, by its physical code, so the layout decides
-            # what it types under the modifier - W3C's shifted character.
+            # own and the keyboard resolves it against what is held, the one
+            # rule of every client: Shift + "c" is W3C's shifted character,
+            # Control + "A" is the key of the shortcut, and a symbol keeps the
+            # Shift or the AltGr it takes.
             for ch in run:
-                keyboard.press(_code_of(keyboard, ch))
+                keyboard.press(ch)
         else:
             actions._type("".join(run))
         run.clear()

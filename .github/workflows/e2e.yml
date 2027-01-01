@@ -27,14 +27,8 @@ env:
 # display. The libraries Firefox needs on this image are the ones Playwright's
 # table lists (read by the linux-deps job); this package never imports it.
 jobs:
-  core-on-index:
-    uses: ./.github/workflows/core-on-index.yml
-    secrets: inherit
-
   # The Ubuntu packages of the run, read once (the wrapper's workflow).
   linux-deps:
-    needs: core-on-index
-    if: needs.core-on-index.outputs.available == 'true'
     uses: oss-invisible/playwright/.github/workflows/linux-deps.yml@634951419f99e72bb7cf1d49fe105a8b38c938b5
     with:
       name: e2e
@@ -43,10 +37,10 @@ jobs:
 
   e2e:
     name: e2e (linux, xvfb)
-    needs: [core-on-index, linux-deps]
+    needs: [linux-deps]
     # Red, never skipped, when the packages job does not succeed: the verdict of the caller then names
     # the failure and not a leg that never ran.
-    if: ${{ (!cancelled() || needs.linux-deps.result != 'success') && needs.core-on-index.outputs.available == 'true' }}
+    if: ${{ !cancelled() || needs.linux-deps.result != 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -76,6 +70,7 @@ jobs:
           if ls dist/*.whl > /dev/null 2>&1; then python -m pip install "$(ls dist/*.whl)[dev]"
           else python -m pip install ".[dev]"; fi
           python -m pip install "cryptography>=42"
+          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@22d1a1b750e943df591febb0c0cb34c2f8b30543"
       - name: A tracking key for the browsers of this job
         shell: bash
         env:
@@ -96,8 +91,6 @@ jobs:
   # The job object is Windows: what a launch leaves of it in the client, and what a killed client leaves behind, are read here.
   job-object:
     name: e2e (windows, job object)
-    needs: core-on-index
-    if: needs.core-on-index.outputs.available == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -123,6 +116,7 @@ jobs:
           if ls dist/*.whl > /dev/null 2>&1; then python -m pip install "$(ls dist/*.whl)[dev]"
           else python -m pip install ".[dev]"; fi
           python -m pip install "cryptography>=42"
+          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@22d1a1b750e943df591febb0c0cb34c2f8b30543"
       - name: A tracking key for the browsers of this job
         shell: bash
         env:

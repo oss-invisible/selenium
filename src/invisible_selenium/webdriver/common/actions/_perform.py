@@ -191,14 +191,9 @@ def _key(actions, action) -> None:
             _release_keys(actions)
         return
     if action["type"] == "keyDown":
-        if _bridge.is_special(value):
-            name = _bridge.key_name(value)
-        elif getattr(keyboard, "modifiers", None):
-            # Shift + "a" is "A": press the physical key and let the layout
-            # resolve it against what is held.
-            name = _bridge._code_of(keyboard, value)
-        else:
-            name = value
+        # Shift + "a" is "A": the keyboard resolves the character against what
+        # is held.
+        name = _bridge.key_name(value) if _bridge.is_special(value) else value
         keyboard.down(name)
         state.keys.append((value, name))
         return

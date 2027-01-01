@@ -34,7 +34,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@22d1a1b750e943df591febb0c0cb34c2f8b30543"
+          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@818f8670f8b7328fa4837d369c02a07da6ef896b"
       - run: python scripts/install_hooks.py
       - run: pytest tests/ -q -rf
 

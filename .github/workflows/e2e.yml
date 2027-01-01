@@ -70,7 +70,7 @@ jobs:
           if ls dist/*.whl > /dev/null 2>&1; then python -m pip install "$(ls dist/*.whl)[dev]"
           else python -m pip install ".[dev]"; fi
           python -m pip install "cryptography>=42"
-          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@22d1a1b750e943df591febb0c0cb34c2f8b30543"
+          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@818f8670f8b7328fa4837d369c02a07da6ef896b"
       - name: A tracking key for the browsers of this job
         shell: bash
         env:
@@ -116,7 +116,7 @@ jobs:
           if ls dist/*.whl > /dev/null 2>&1; then python -m pip install "$(ls dist/*.whl)[dev]"
           else python -m pip install ".[dev]"; fi
           python -m pip install "cryptography>=42"
-          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@22d1a1b750e943df591febb0c0cb34c2f8b30543"
+          python -m pip install --force-reinstall --no-deps "invisible_core @ git+https://github.com/oss-invisible/core.git@818f8670f8b7328fa4837d369c02a07da6ef896b"
       - name: A tracking key for the browsers of this job
         shell: bash
         env:
